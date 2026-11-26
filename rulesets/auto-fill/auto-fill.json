@@ -15,7 +15,7 @@
     "description": "动态注入",
     "enabled": true,
     "urlFileinfo": "*://fs.up366.cn/fileinfo/*",
-    "urlZip": "*://cdn-ws.up366.cn/cn/files/feishu/**/*.zip",
+    "urlZip": "*://*.up366.cn/cn/files/feishu/**/*.zip",
     "targetFileName": "jc*.zip",
     "injectScripts": ["auto-fill.js", "dev-console.js"],
     "downloadTimeout": 30000

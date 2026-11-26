@@ -313,7 +313,12 @@ async handleDynamicInjectFileInfo(url, responseBody, rule) {
         this.trimZipBuffers();
       }
 
+      // 调试：打印 fileinfo 原始响应，确认 filesize/md5 字段名与替换是否生效。
+      moduleLog.log('[注入] fileinfo 原始响应:', bodyStr);
+
       bodyStr = this._replaceFileInfoFields(bodyStr, injectedMd5, injectedSize);
+
+      moduleLog.log('[注入] fileinfo 替换后响应:', bodyStr);
 
       if (rule.maxTriggers !== undefined) {
         rule.currentTriggers = (rule.currentTriggers || 0) + 1;

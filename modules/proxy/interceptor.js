@@ -372,9 +372,19 @@ startProxyPromise() {
                   if (!rule.enabled || rule.type !== 'zip-implant-dynamic') continue;
                   if (!rule.urlZip || !this.ruleEngine.urlMatchesPattern(fullUrl, rule.urlZip)) continue;
                   const entry = this.injection.cachedDownload(rule, fullUrl);
-                  if (!entry || !await fs.pathExists(entry.zipPath)) continue;
-                  const stat = await fs.stat(entry.zipPath);
-                  replacement = { path: entry.zipPath, md5: entry.md5, size: stat.size };
+                  if (!entry) continue;
+                  // 移动端注入包只留在内存里（zipBuffer），没有落盘的 zipPath；
+                  // 桌面端则已写盘。两种都要能命中整包替换：这样客户端拿到的
+                  // 才是 200 + 精确 Content-Length，而不是 206/chunked 的残缺
+                  // 形式（安卓下载器会按声明大小校验，chunked 会判失败重下）。
+                  if (entry.zipBuffer) {
+                    replacement = { buffer: entry.zipBuffer, md5: entry.md5, size: entry.zipBuffer.length };
+                  } else if (await fs.pathExists(entry.zipPath)) {
+                    const stat = await fs.stat(entry.zipPath);
+                    replacement = { path: entry.zipPath, md5: entry.md5, size: stat.size };
+                  } else {
+                    continue;
+                  }
                   break;
                 }
                 if (replacement) break;
@@ -476,15 +486,21 @@ startProxyPromise() {
               responseBody = [];
             }
             if (decompressFailed && responseBodyRules.some(type => [1, 2, 4].includes(type))) throw new Error('响应解压失败，无法安全改写');
+            // 整包替换的取包来源：桌面端从落盘的 zipPath 读，移动端直接用内存
+            // 里的 zipBuffer（没有落盘文件），统一在这里取一次。
+            const replacementBody = () =>
+              replacement
+                ? (replacement.buffer || fs.readFile(replacement.path))
+                : null;
             if (responseBodyRules.includes(2)) {
               buffer = await this.injection.applyZipImplantRules(fullUrl, buffer);
               // 注入规则在两步之间失效（例如 maxTriggers）时仍按 onResponse 的
               // 快照交付完整包，避免发出一个空响应。
-              if (replacement && (!buffer || buffer.length === 0)) buffer = await fs.readFile(replacement.path);
+              if (replacement && (!buffer || buffer.length === 0)) buffer = await replacementBody();
             }
             if (responseBodyRules.includes(4)) {
               buffer = replacement
-                ? await fs.readFile(replacement.path)
+                ? await replacementBody()
                 : await this.injection.applyDynamicInjectRules(fullUrl, buffer);
             }
             if (responseBodyRules.includes(1)) {

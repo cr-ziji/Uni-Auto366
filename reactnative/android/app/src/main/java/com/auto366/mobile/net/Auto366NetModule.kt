@@ -530,6 +530,12 @@ class Auto366NetModule(
     private val pending = ConcurrentLinkedQueue<ByteArray>()
     private val lock = Any()
 
+    // 调试：统计真正写进 socket 的字节数与 MD5，定位 release 下客户端
+    // 「安装包大小与实际大小不符」到底是 Kotlin 层丢字节还是字节损坏。
+    private val sentBytes = java.util.concurrent.atomic.AtomicLong(0)
+    private val sentDigest = java.security.MessageDigest.getInstance("MD5")
+    private val sentDigestLock = Any()
+
     @Volatile private var closed = false
     @Volatile private var resumed = false
     @Volatile private var suspended = false
@@ -605,6 +611,8 @@ class Auto366NetModule(
         try {
           output.write(data)
           output.flush()
+          sentBytes.addAndGet(data.size.toLong())
+          synchronized(sentDigestLock) { sentDigest.update(data) }
         } catch (_: Exception) {
           close()
         }
@@ -625,6 +633,8 @@ class Auto366NetModule(
         try {
           output.write(data)
           output.flush()
+          sentBytes.addAndGet(data.size.toLong())
+          synchronized(sentDigestLock) { sentDigest.update(data) }
           promise.resolve(null)
         } catch (error: Exception) {
           close()
@@ -735,6 +745,10 @@ class Auto366NetModule(
         // 忽略
       }
       connections.remove(id)
+      val sentMd5 = synchronized(sentDigestLock) {
+        sentDigest.digest().joinToString("") { "%02x".format(it) }
+      }
+      Log.i("Auto366Net", "conn $id CLOSED sentBytes=${sentBytes.get()} sentMd5=$sentMd5")
       emit(
         "Auto366Net.close",
         Arguments.createMap().apply { putString("socketId", id) },

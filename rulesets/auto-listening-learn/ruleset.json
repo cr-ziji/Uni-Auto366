@@ -2,5 +2,5 @@
   "name": "内置-类填空听力",
   "description": "类填空听力自动作答（题干文本匹配答案，自动/手动翻页遍历全卷，点击选项内容元素）",
   "compatible": false,
-  "version": 17
+  "version": 18
 }

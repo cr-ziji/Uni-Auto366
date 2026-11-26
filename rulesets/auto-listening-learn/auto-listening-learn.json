@@ -3,7 +3,7 @@
     "name": "动态注入",
     "type": "zip-implant-dynamic",
     "urlFileinfo": "*://fs.up366.cn/fileinfo/*",
-    "urlZip": "*://cdn-ws.up366.cn/cn/files/feishu/**/*.zip",
+    "urlZip": "*://*.up366.cn/cn/files/feishu/**/*.zip",
     "targetFileName": "jc*.zip",
     "injectScript": "auto-listening-learn.js",
     "downloadTimeout": 30000

@@ -19,7 +19,7 @@
 import {Buffer} from 'buffer';
 import {EventEmitter} from 'events';
 import {NativeEventEmitter, NativeModules} from 'react-native';
-import {decodeBase64 as decodeBase64Native} from './base64';
+import {decodeBase64 as decodeBase64Native, encodeBase64} from './base64';
 
 /** 原生模块名，Android `Auto366NetModule` / iOS `Auto366Net`。 */
 const MODULE_NAME = 'Auto366Net';
@@ -232,9 +232,25 @@ export class NativeSocket extends EventEmitter {
     // 参数，会变成 "72,84,..." 这样的十进制字节串，原生层按 base64 解码后
     // 就得到完全错误的字节。这里包成零拷贝的 Buffer 视图再入队。
     for (let offset = 0; offset < data.length; offset += MAX_NATIVE_WRITE) {
-      this.writeQueue.push(
-        asBufferView(data.subarray(offset, offset + MAX_NATIVE_WRITE)),
-      );
+      const slice = asBufferView(data.subarray(offset, offset + MAX_NATIVE_WRITE));
+      // 调试：验证 subarray 分片是否正确（offset 递增时首字节应变化；
+      // 若 release 下 subarray 的 byteOffset 失效，这里会一直打印相同首字节）。
+      if (offset < MAX_NATIVE_WRITE * 3 || offset + MAX_NATIVE_WRITE >= data.length) {
+        console.log(
+          `[net-slice] offset=${offset} total=${data.length} sliceLen=${slice.length} first=${slice[0]},${slice[1]},${slice[2]},${slice[3]} byteOffset=${(slice as any).byteOffset}`,
+        );
+      }
+      // 调试：对比 buffer 包 JS base64 与原生 quick-base64 的编码结果。
+      // release 用 Hermes 字节码，若 buffer 包 toString('base64') 在字节码下
+      // 出错（客户端校验 md5 失败），这里两者会不一致。
+      if (offset === 0 && data.length >= 8) {
+        const jsB64 = slice.toString('base64');
+        const nativeB64 = encodeBase64(slice);
+        console.log(
+          `[net-base64] match=${jsB64 === nativeB64} jsLen=${jsB64.length} nativeLen=${nativeB64.length} jsHead=${jsB64.slice(0, 12)} nativeHead=${nativeB64.slice(0, 12)}`,
+        );
+      }
+      this.writeQueue.push(slice);
     }
     this.pumpWrites();
     return !this.closed && !this.writeFailed;
@@ -261,7 +277,7 @@ export class NativeSocket extends EventEmitter {
       while (this.writeHead < this.writeQueue.length && !this.writeFailed) {
         const slice = this.writeQueue[this.writeHead++];
         try {
-          instance.write(this.id, slice.toString('base64'));
+          instance.write(this.id, encodeBase64(slice));
         } catch (error) {
           this.writeFailed = true;
           this.fail(error);
@@ -287,7 +303,7 @@ export class NativeSocket extends EventEmitter {
         this.pumpWrites();
       };
       try {
-        Promise.resolve(asyncWrite.call(instance, this.id, slice.toString('base64')))
+        Promise.resolve(asyncWrite.call(instance, this.id, encodeBase64(slice)))
           .then(() => settle(), settle);
       } catch (error) {
         settle(error);
