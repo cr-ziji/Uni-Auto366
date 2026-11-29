@@ -1,7 +1,7 @@
 import { createLogger } from './logger.js';
 const moduleLog = createLogger('设置');
 const complex = new Set(['cache-path','proxy-port','bucket-port','ai-api-key','ai-base-url','ai-model','ai-preset','ai-custom-config','glm-api-key','tts-config','tun-processes']);
-const simple = new Set(['auto-start-proxy','keep-cache-files','auto-check-updates','compatibility-protection-enabled','tun-autostart','a366_speed_factor','log-recording-enabled']);
+const simple = new Set(['auto-start-proxy','keep-cache-files','auto-check-updates','compatibility-protection-enabled','tun-autostart','a366_speed_factor','log-recording-enabled','pip-auto-on-open-up366']);
 const keys = new Set([...complex, ...simple]);
 const cache = new Map();
 function receive(key, value) {

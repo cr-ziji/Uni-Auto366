@@ -312,6 +312,20 @@ if ($count -gt 0) {
    */
   async openUp366Mobile() {
     const scheme = 'up366mobile://identityAuth';
+    // 设置里开启「打开天学网自动进入画中画」时，先进入画中画再按包名拉起天学网；
+    // 按包名启动不经过 scheme，系统不会把 `up366mobile://` 当成 Toast 弹出来。
+    try {
+      const config = require('../config');
+      if (config.get('pip-auto-on-open-up366') === 'true' && typeof shell.openApp === 'function') {
+        const result = await shell.openApp('com.up366.mobile', { url: scheme, pictureInPicture: true });
+        if (result && result.success) {
+          return { success: true, ...result };
+        }
+        moduleLog.warn('[ProcessMonitor] 按包名启动天学网失败，回退 scheme:', result?.mode);
+      }
+    } catch (error) {
+      moduleLog.warn('[ProcessMonitor] 打开天学网（画中画）失败，回退 scheme:', error);
+    }
     try {
       await shell.openExternal(scheme);
       return { success: true, mode: 'scheme', url: scheme };

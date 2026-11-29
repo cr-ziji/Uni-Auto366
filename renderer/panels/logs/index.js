@@ -269,12 +269,24 @@ class LogManager {
     this.addLogItem(message, logType, iconClass, null, null, false, { module: data.module || '规则', recorded: data._logged === true });
   }
 
+  // 把监听日志栏的一条日志推送给画中画原生层（颜色随主题）。
+  _forwardPipLog(color, text) {
+    if (!window.electronAPI || typeof window.electronAPI.call !== 'function') return;
+    try {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      window.electronAPI.call('logging', 'pip-log', { color, text, dark });
+    } catch (_) { /* PiP 日志推送失败不影响监听日志栏主流程 */ }
+  }
+
   // 添加日志项
   addLogItem(text, type, iconClass = 'bi-circle', requestId = null, timestamp = null, isRuleHit = false, options = {}) {
     const moduleName = options.module || '日志';
     const level = type.includes('error') ? 'error' : type.includes('success') ? 'success' : type === 'warning' ? 'warn' : 'info';
     if (!options.recorded) record(moduleName, level, options.recordText ?? text);
     text = prefix(moduleName, text);
+    // 画中画显示的就是监听日志栏的日志：把这条（连同颜色类别和当前主题）
+    // 同步给原生层，PiP 窗口在 RN/WebView 冻结时仍能独立刷新。
+    this._forwardPipLog(isRuleHit ? 'rule' : type, text);
     const trafficLog = document.getElementById('trafficLog');
     if (!trafficLog) return;
     const followLatest = trafficLog.scrollHeight - trafficLog.clientHeight - trafficLog.scrollTop < 40;
@@ -414,6 +426,9 @@ class LogManager {
 
     // 清空请求数据映射
     this.state.requestDataMap.clear();
+
+    // 同步清空画中画的原生日志缓冲
+    window.electronAPI.call('logging', 'pip-clear').catch(() => { /* 画中画清空失败不影响主流程 */ });
 
     // 清空多选状态（但保持多选模式）
     this.selectedRequestIds.clear();

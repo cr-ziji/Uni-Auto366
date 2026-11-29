@@ -151,7 +151,11 @@ class Auto366App {
     this.platform = platform;
     this.isMobilePlatform = isMobile;
     document.documentElement.dataset.auto366Platform = platform;
-    if (!isMobile) return;
+    if (!isMobile) {
+      // 桌面端没有画中画能力，移除移动端专属入口（画中画按钮 / 设置项）。
+      document.querySelectorAll('[data-mobile-only]').forEach(node => node.remove());
+      return;
+    }
     document.querySelectorAll('[data-desktop-only]').forEach(node => node.remove());
   }
 

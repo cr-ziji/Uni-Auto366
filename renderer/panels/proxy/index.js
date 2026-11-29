@@ -32,6 +32,9 @@ class ProxyUI {
     // 初始化一键打开天学网按钮（支持单击/长按/状态切换）
     this._initOpenUp366Btn();
 
+    // 初始化画中画按钮（移动端专属）
+    this._initPipBtn();
+
     // 初始化答案获取开关
     const answerCaptureToggle = document.getElementById('answerCaptureEnabled');
     if (answerCaptureToggle) {
@@ -43,6 +46,38 @@ class ProxyUI {
 
     // 初始化 TUN 增强模式开关（控制栏）
     this.initTunToggle();
+  }
+
+  // 初始化画中画按钮（移动端专属；设备不支持时隐藏）
+  async _initPipBtn() {
+    const btn = document.getElementById('enterPipBtn');
+    if (!btn) return;
+
+    let supported = false;
+    try {
+      supported = !!(await window.electronAPI?.isPipSupported?.());
+    } catch (_) {
+      supported = false;
+    }
+    if (!supported) {
+      btn.remove();
+      return;
+    }
+
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        const entered = await window.electronAPI.enterPip();
+        if (!entered) {
+          this.logManager.addErrorLog('进入画中画失败，当前设备可能不支持', '代理');
+        }
+      } catch (error) {
+        this.logManager.addErrorLog('进入画中画失败: ' + error.message, '代理');
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   // 初始化 TUN 增强模式开关（控制栏图标按钮）

@@ -4,6 +4,47 @@ const LogWriter = require('./writer');
 let writer = null;
 let notifyStatus = () => {};
 
+// 画中画的原生日志下沉：桌面端没有这个能力（typeof 守卫跳过），移动端
+// 把日志同时送进原生环形缓冲，供 PiP 窗口在 JS 被冻结时独立显示。
+// PiP 只显示「监听日志栏」的日志（renderer 侧经 `logging/pip-log` 推送），
+// 主进程内部模块的写盘日志不再进入 PiP。
+let pipSink = null;
+let pipSinkResolved = false;
+function resolvePipSink() {
+  if (pipSinkResolved) return pipSink;
+  pipSinkResolved = true;
+  try {
+    const app = require('electron').app;
+    if (app && typeof app.appendLog === 'function') {
+      pipSink = {
+        append: (level, text, dark) => app.appendLog(level, text, dark),
+        clear: () => { if (typeof app.clearPipLogs === 'function') app.clearPipLogs(); },
+      };
+    }
+  } catch {
+    pipSink = null;
+  }
+  return pipSink;
+}
+// 监听日志栏一条日志 → 原生 PiP 缓冲（level 决定文字颜色，dark 决定主题）。
+function forwardPipEntry(entry) {
+  const sink = resolvePipSink();
+  if (!sink || !entry) return;
+  const level = String(entry.color || 'normal').slice(0, 32);
+  const dark = entry.dark === true;
+  const text = String(entry.text || '')
+    .replace(/\s*\n\s*/g, ' ')
+    .slice(0, 300);
+  if (!text) return;
+  try { sink.append(level, text, dark); } catch { /* 日志下沉失败不影响日志主流程 */ }
+}
+// 应用内清空日志 → 同步清空原生 PiP 缓冲。
+function clearPipLogs() {
+  const sink = resolvePipSink();
+  if (!sink) return;
+  try { sink.clear(); } catch { /* 清空失败不影响日志主流程 */ }
+}
+
 function write(record) {
   const text = format.lines(record);
   if (record.level !== 'debug') {
@@ -73,6 +114,15 @@ function register() {
       if (!item || typeof item.module !== 'string' || item.module.length > 40 || typeof item.message !== 'string' || item.message.length > 12000 || !['info', 'warn', 'error', 'debug', 'success'].includes(item.level)) throw new Error('日志格式无效');
     }
     for (const item of entries) write(format.entry(item.module, item.level, [item.message]));
+  });
+  // 画中画专用：renderer 监听日志栏逐条推送，带颜色类别与主题标记。
+  ipc.handle('pip-log', (_event, entry) => {
+    if (!entry || typeof entry !== 'object' || typeof entry.text !== 'string' || entry.text.length > 12000) throw new Error('画中画日志格式无效');
+    forwardPipEntry(entry);
+  });
+  // 画中画专用：应用内清空日志时同步清空原生缓冲。
+  ipc.handle('pip-clear', () => {
+    clearPipLogs();
   });
 }
 async function close() { if (writer) { writer.enabled = false; await writer.flush(); } }

@@ -15,6 +15,7 @@ import {
   temporaryDirectory,
   virtualAppRoot,
 } from '../../runtime/paths';
+import {appendLog as appendNativeLog, clearLogs as clearNativeLogs} from '../../runtime/native/app';
 
 /** Version of the ported application (kept in sync with package.json). */
 export const APP_VERSION = '0.10.0';
@@ -204,6 +205,23 @@ export const app = {
 
   getName(): string {
     return APP_NAME;
+  },
+
+  /**
+   * Forwards one log entry to the native picture-in-picture sink. The desktop
+   * Electron app has no such method, so `modules/logging` feature-detects it
+   * before calling.
+   */
+  appendLog(level: string, text: string, dark: boolean): void {
+    appendNativeLog(level, text, dark);
+  },
+
+  /**
+   * Clears the native picture-in-picture log buffer. The desktop Electron app
+   * has no such method, so `modules/logging` feature-detects it before calling.
+   */
+  clearPipLogs(): void {
+    clearNativeLogs();
   },
 
   getLocale(): string {

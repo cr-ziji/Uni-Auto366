@@ -34,10 +34,26 @@ class SettingsUI {
     this.initUpdateSettings();
     this.initLoggingSettings();
     this.initRulesSettings();
+    this.initPipSettings();
     this.initAnalyticsSettings();
     this.initThemeSettings();
     this.initTunSettings();
     this.initTtsSettings();
+  }
+
+  // 初始化画中画设置（打开天学网自动进入画中画）
+  initPipSettings() {
+    try {
+      const toggle = document.getElementById('pipAutoOnOpenUp366');
+      if (!toggle) return;
+      toggle.checked = settingsStorage.getItem('pip-auto-on-open-up366') === 'true';
+      toggle.addEventListener('change', () => {
+        settingsStorage.setItem('pip-auto-on-open-up366', String(toggle.checked));
+        this.logManager.addInfoLog(`打开天学网自动进入画中画已${toggle.checked ? '启用' : '禁用'}`, '设置');
+      });
+    } catch (error) {
+      moduleLog.error('初始化画中画设置失败:', error);
+    }
   }
 
   // 初始化规则设置

@@ -10,7 +10,7 @@ const fields = {
   'glm-api-key': ['tts', 'glmApiKey'], 'tts-config': ['tts', 'config', 'object'],
   'tun-processes': ['tun', 'processes', 'array'],
 };
-const simple = new Set(['auto-start-proxy', 'keep-cache-files', 'auto-check-updates', 'compatibility-protection-enabled', 'tun-autostart', 'a366_speed_factor', 'log-recording-enabled']);
+const simple = new Set(['auto-start-proxy', 'keep-cache-files', 'auto-check-updates', 'compatibility-protection-enabled', 'tun-autostart', 'a366_speed_factor', 'log-recording-enabled', 'pip-auto-on-open-up366']);
 const keys = new Set([...Object.keys(fields), ...simple]);
 const runtime = Object.create(null);
 let data, readError, needsMigration = false;

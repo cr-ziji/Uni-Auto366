@@ -122,6 +122,14 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('open-url', (event, url) => shell.openExternal(url));
 
+  // 画中画（移动端专用；桌面端 shell 无对应方法，返回 false 兜底）。
+  ipcMain.handle('enter-pip', async () =>
+    typeof shell.enterPip === 'function' ? shell.enterPip() : false);
+  ipcMain.handle('exit-pip', async () =>
+    typeof shell.exitPip === 'function' ? shell.exitPip() : false);
+  ipcMain.handle('pip-supported', async () =>
+    typeof shell.isPipSupported === 'function' ? shell.isPipSupported() : false);
+
   await rulesLoader.loadBuiltinRulesets(rulesManager);
 
   app.on('activate', () => {

@@ -10,6 +10,12 @@
 import {Linking} from 'react-native';
 
 import {existsSync, readdirSync, statSync, unlink} from '../../polyfills/node/fs';
+import {
+  enterPip,
+  exitPip,
+  isPipSupported,
+  launchApp,
+} from '../../runtime/native/app';
 import {isFilePickerAvailable, openFile, shareFile} from '../../runtime/native/files';
 
 /**
@@ -159,6 +165,38 @@ export const shell = {
   /** Plays the system beep. */
   beep(): void {
     // No-op.
+  },
+
+  /**
+   * Launches another app. On Android `packageName` is used (no scheme, so the
+   * system does not show a `up366mobile://` toast); `url` is the scheme
+   * fallback. With `pictureInPicture` the app enters PiP first, then the
+   * target app is brought to the foreground.
+   */
+  async openApp(
+    packageName: string | null,
+    options?: {url?: string | null; pictureInPicture?: boolean},
+  ): Promise<{success: boolean; mode?: string}> {
+    return launchApp({
+      packageName,
+      url: options?.url ?? null,
+      pictureInPicture: options?.pictureInPicture === true,
+    });
+  },
+
+  /** Enters picture-in-picture mode (mobile only, no-op elsewhere). */
+  async enterPip(): Promise<boolean> {
+    return enterPip();
+  },
+
+  /** Exits picture-in-picture mode (mobile only, no-op elsewhere). */
+  async exitPip(): Promise<boolean> {
+    return exitPip();
+  },
+
+  /** Whether the current device supports picture-in-picture. */
+  async isPipSupported(): Promise<boolean> {
+    return isPipSupported();
   },
 };
 
