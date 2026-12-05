@@ -1,23 +1,30 @@
 /**
- * Stub for the desktop `electron-updater` package.
+ * `electron-updater` shim backed by the native in-app updater.
  *
  * The desktop build updates itself by downloading a GitHub release through
- * `electron-updater`. On Android / iOS the application is updated through the
- * app store, and an in-app updater would either be ignored by the platform or
- * break the code signature of the installed package.
+ * `electron-updater`. On Android / iOS the repository only publishes an APK
+ * (there is no `latest.yml`), so this shim keeps the exact `autoUpdater` API
+ * surface that `modules/app/update.js` expects, but drives the native
+ * `Auto366Updater` module instead of the npm package:
  *
- * The stub therefore keeps the full API surface of `AppUpdater` (so that
- * `modules/app/update.js` runs unmodified) but reports that no update is
- * available:
+ *  - `checkForUpdates()` -> native GitHub check, emits `update-available` /
+ *    `update-not-available`;
+ *  - `downloadUpdate()`  -> native APK download, emits `download-progress`
+ *    then `update-downloaded`;
+ *  - `quitAndInstall()`  -> native install (requests "unknown apps" permission
+ *    on Android) and resolves with the install result.
  *
- *  - `checkForUpdates()` resolves and emits `update-not-available`,
- *  - `downloadUpdate()` rejects with an explanatory error,
- *  - `quitAndInstall()` is a no-op.
- *
- * `modules/app/update.js` shows the result of the check in the UI, so the
- * user sees "already up to date" instead of an error.
+ * When the native module is missing (older build, Jest, Expo Go) every method
+ * degrades to the previous behaviour: `checkForUpdates` reports "no update".
  */
 import {EventEmitter} from 'events';
+import {
+  checkForUpdates as nativeCheck,
+  downloadUpdate as nativeDownload,
+  installUpdate as nativeInstall,
+  isUpdaterAvailable,
+  onDownloadProgress,
+} from '../runtime/native/updater';
 
 export interface FeedURLOptions {
   provider?: string;
@@ -32,11 +39,19 @@ export interface UpdateInfo {
   version?: string;
   releaseDate?: string;
   releaseName?: string;
+  releaseNotes?: string;
+  files?: Array<{url: string; [key: string]: any}>;
   [key: string]: any;
 }
 
+/** The `update-available` payload the desktop code expects, with the APK URL attached. */
+interface InternalUpdateInfo extends UpdateInfo {
+  _assetUrl: string;
+  _assetName: string;
+}
+
 export class AppUpdater extends EventEmitter {
-  /** The desktop build disables the automatic download. */
+  /** The desktop build disables the automatic download; mobile mirrors it. */
   autoDownload = false;
   autoInstallOnAppQuit = true;
   allowDowngrade = false;
@@ -45,6 +60,8 @@ export class AppUpdater extends EventEmitter {
   logger: any = null;
 
   private feed: FeedURLOptions | null = null;
+  private updateInfo: InternalUpdateInfo | null = null;
+  private downloadedPath: string | null = null;
 
   setFeedURL(options: FeedURLOptions): void {
     this.feed = options ? {...options} : null;
@@ -55,31 +72,92 @@ export class AppUpdater extends EventEmitter {
   }
 
   /**
-   * There is no in-app updater on mobile - the store takes care of it.
+   * Checks GitHub `releases/latest` through the native module.
    *
-   * The `update-not-available` event is emitted asynchronously so that the
-   * desktop code can register its listeners first.
+   * Mirrors electron-updater: emits `update-available` (with `info`) or
+   * `update-not-available`, and rejects + emits `error` on failure.
    */
   async checkForUpdates(): Promise<any> {
-    setTimeout(() => {
-      this.emit('update-not-available', {version: ''} as UpdateInfo);
-    }, 0);
-    return {
-      updateInfo: null,
-      cancellationToken: null,
-      downloadPromise: Promise.resolve([]),
-      updateNotAvailable: true,
-    };
+    if (!isUpdaterAvailable()) {
+      setTimeout(() => {
+        this.emit('update-not-available', {version: ''} as UpdateInfo);
+      }, 0);
+      return {
+        updateInfo: null,
+        cancellationToken: null,
+        downloadPromise: Promise.resolve([]),
+        updateNotAvailable: true,
+      };
+    }
+
+    const owner = this.feed?.owner || 'cr-ziji';
+    const repo = this.feed?.repo || 'uni-auto366';
+    try {
+      const result = await nativeCheck(owner, repo);
+      if (result.hasUpdate) {
+        const info: InternalUpdateInfo = {
+          version: result.latestVersion,
+          releaseNotes: result.releaseNotes,
+          releaseDate: result.releaseDate,
+          releaseName: result.latestVersion,
+          files: result.assetUrl ? [{url: result.assetUrl, name: result.assetName}] : [],
+          _assetUrl: result.assetUrl,
+          _assetName: result.assetName,
+        };
+        this.updateInfo = info;
+        this.emit('update-available', info);
+        return {updateInfo: info, cancellationToken: null, downloadPromise: null};
+      }
+      this.emit('update-not-available', {version: result.latestVersion} as UpdateInfo);
+      return {
+        updateInfo: null,
+        cancellationToken: null,
+        downloadPromise: Promise.resolve([]),
+        updateNotAvailable: true,
+      };
+    } catch (error) {
+      this.emit('error', error);
+      throw error;
+    }
   }
 
+  /**
+   * Downloads the APK through the native module, forwarding the native
+   * progress event as electron-updater's `download-progress`.
+   */
   async downloadUpdate(): Promise<any> {
-    throw new Error(
-      '[E2RN] 应用内自动更新在移动端不可用，请通过应用商店更新应用。',
-    );
+    if (!isUpdaterAvailable()) {
+      throw new Error(
+        '[E2RN] 应用内自动更新在移动端不可用，请通过应用商店更新应用。',
+      );
+    }
+    const info = this.updateInfo;
+    if (!info || !info._assetUrl) {
+      throw new Error('[Auto366Updater] 尚未检测到可用更新');
+    }
+    const unsubscribe = onDownloadProgress(progress => {
+      this.emit('download-progress', progress);
+    });
+    try {
+      const result = await nativeDownload(info._assetUrl);
+      this.downloadedPath = result.filePath;
+      this.emit('update-downloaded', info);
+      return [result.filePath];
+    } finally {
+      unsubscribe();
+    }
   }
 
-  quitAndInstall(_isSilent?: boolean, _isForceRunAfter?: boolean): void {
-    console.log('[E2RN] 应用内自动更新在移动端不可用，已忽略 quitAndInstall()。');
+  /**
+   * Installs the downloaded APK. Resolves with `{launched, needPermission}` so
+   * the renderer can keep the dialog open and ask the user to grant the
+   * "unknown apps" permission when necessary.
+   */
+  async quitAndInstall(_isSilent?: boolean, _isForceRunAfter?: boolean): Promise<any> {
+    if (!this.downloadedPath) {
+      throw new Error('[Auto366Updater] 尚未下载更新包');
+    }
+    return nativeInstall(this.downloadedPath);
   }
 }
 

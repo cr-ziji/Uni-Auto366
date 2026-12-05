@@ -15,6 +15,18 @@ const QUESTIONS = [
   { title: '点击顶部「清理缓存」后，怎样执行推荐的“清理并重启”？', options: ['直接关闭 Auto366，等待下次启动自动清理', '长按确认按钮直到切换为「仅执行清理」', '阅读日志区的确认提示，短按「清理并重启」，完成后再确认连接状态'], correct: 2, explanation: '顶部按钮先显示确认区，不会立即清理。短按确认按钮执行清理并重启；长按会切换成仅清理，不能把两种操作混淆。应先结束正在进行的作答，并确认缓存路径正确。' },
 ];
 
+const MOBILE_QUESTIONS = [
+  { title: '手机版 Auto366 是通过什么方式获取答案的？', options: ['由远程服务器直接推送答案', '在手机本地起代理，拦下并解密天学网的请求来匹配答案', '直接读取天学网安装包里的答案文件'], correct: 1, explanation: '手机版和桌面版一样，靠本地抓包代理拦下天学网的请求，命中规则后提取答案，不依赖远程服务器推送。' },
+  { title: '手机版抓包解密靠的是什么？', options: ['在系统设置里安装 Auto366 的 CA 证书', '分发的天学网版本内置的抓包模块', '开启增强模式'], correct: 1, explanation: '手机版不装系统证书，而是由分发的天学网版本内置的抓包模块，通过面板里的代理和「信任全部证书」来抓包解密。' },
+  { title: '手机版要安装哪个天学网版本？', options: ['自己用 LSPatch 重新打包的版本', '分发好的天学网版本（已内置抓包模块）', '应用商店的官方原版'], correct: 1, explanation: '直接安装分发好的天学网版本即可，抓包模块已经内置，无需 root、无需 LSPosed/LSPatch 等额外框架。' },
+  { title: '在天学网里要如何接入 Auto366？', options: ['在「UP366 网络调试」面板里把代理指向 127.0.0.1:5291 并启用', '安装 Auto366 插件', '什么都不用配，打开即自动接入'], correct: 0, explanation: '在悬浮「网」按钮展开的「UP366 网络调试」面板「应用全局代理」里填 127.0.0.1、端口 5291 并启用，天学网的请求才会被 Auto366 拦下来。' },
+  { title: '要解密 HTTPS 抓包，面板里该开什么？', options: ['开启「WebView 调试」', '勾选「信任全部证书」', '开启「下载不超时」'], correct: 1, explanation: '勾选「信任全部证书」跳过证书校验，Auto366 才能解密天学网的 HTTPS 流量；已建立的连接需重启天学网才生效。' },
+  { title: '手机性能有限，为避免下载被慢速网络打断，该开什么？', options: ['开启「下载不超时（慢速下载保护）」', '开启「WebView 调试」', '什么都不用开'], correct: 0, explanation: '面板「大文件下载」处的「下载不超时」能让慢速但持续的下载不被打断，手机性能有限时建议开启，避免题目下载不全。' },
+  { title: '做题时想边做边看抓包和答案，应该怎么做？', options: ['不断切回 Auto366 手动刷新', '进入悬浮窗模式，让监听日志浮在天学网上方', '关闭天学网再打开 Auto366'], correct: 1, explanation: '悬浮窗模式把监听日志以小窗浮在天学网上方，边做题边看抓包，不用来回切换。' },
+  { title: '题目没出答案、功能异常时，该怎么清理？', options: ['在 Auto366 里点「清理缓存」直接删掉天学网下载', '到天学网 App 内「设置 → 下载管理」手动删除对应题目，再重新打开', '同时把所有规则集都打开'], correct: 1, explanation: '天学网下载受应用沙盒保护，Auto366 无法删除；要到天学网设置内的「下载管理」手动删除对应题目再重新打开。之后再看监听日志确认代理与面板配置正常。' },
+  { title: '使用 AI 答案获取前，需要知道什么？', options: ['全程离线，数据不会离开手机', '会把脱敏后的请求/响应样本发给所选 AI，脱敏可能不完整', '只发规则名称，不发题目内容'], correct: 1, explanation: 'AI 生成规则依赖样本，样本仍可能包含题目或个人信息，使用前请了解这一点。' },
+];
+
 export default class TutorialManager {
   constructor(state, logManager) {
     this.state = state; this.logManager = logManager;
@@ -34,20 +46,19 @@ export default class TutorialManager {
     return document.documentElement.dataset.ui === 'simple' ? '#simple-open-' + view : `.sidebar__item[data-view="${view}"]`;
   }
   steps() {
-    const simple = document.documentElement.dataset.ui === 'simple';
     // 移动端移除了 data-desktop-only 的桌面入口（自动寻找缓存、增强模式），
-    // 这些步骤既没有可点击的目标，文案也不该再让用户去找不存在的按钮。
-    const mobile = document.documentElement.getAttribute('data-e2rn-mobile') === '1';
+    // 手机端的流程也完全不同（启用 up366-hook → 启动代理 → 面板接入代理 →
+    // 悬浮窗监听），这里整体换成手机端专用步骤。
+    if (document.documentElement.getAttribute('data-e2rn-mobile') === '1') {
+      return this.mobileSteps();
+    }
+    const simple = document.documentElement.dataset.ui === 'simple';
     return [
       { title: '欢迎使用 Auto366', text: '本教学将手把手带领你学习 Auto366 的使用。', welcome: true },
       { title: '打开设置', text: '点击高亮的「设置」。接下来先找到天学网的缓存目录。', selector: this.navigation('settings'), click: true },
-      mobile
-        ? { title: '缓存目录', text: '设置页里能看到当前缓存目录。移动端由系统分配应用私有存储，不需要手动选择路径，这里只需认识入口。', view: 'settings', acknowledge: true }
-        : { title: '先用自动寻找', text: '配置缓存时，优先点「自动寻找」，确认找到的是天学网正在使用的 Up366StudentFiles。没有找到时，再用旁边的「浏览」手动选择。现在只需认识入口。', view: 'settings', selector: '#autoFindCacheBtn', acknowledge: true },
+      { title: '先用自动寻找', text: '配置缓存时，优先点「自动寻找」，确认找到的是天学网正在使用的 Up366StudentFiles。没有找到时，再用旁边的「浏览」手动选择。现在只需认识入口。', view: 'settings', selector: '#autoFindCacheBtn', acknowledge: true },
       { title: '启动代理', text: '使用时先点「启动代理」，等状态显示已启动。失败时查看日志中的端口或证书提示。教程中不用实际启动。', selector: '#toggleProxyBtn', acknowledge: true },
-      mobile
-        ? { title: '接入方式', text: '移动端由系统网络和本地代理接手，不需要开启桌面端的增强模式。先确认代理已启动，再打开题目即可。', acknowledge: true }
-        : { title: '新版天学网必须开启增强模式', text: '先确认代理已启动，再点高亮的闪电按钮开启增强模式。新版天学网必须使用此模式；确认接入列表包含天学网进程。首次可能需要下载资源和管理员权限。', selector: '#toggleTunBtn', acknowledge: true },
+      { title: '新版天学网必须开启增强模式', text: '先确认代理已启动，再点高亮的闪电按钮开启增强模式。新版天学网必须使用此模式；确认接入列表包含天学网进程。首次可能需要下载资源和管理员权限。', selector: '#toggleTunBtn', acknowledge: true },
       { title: '打开规则集', text: '点击高亮的「规则集」。只开启当前题型需要的规则，保留兼容性保护。', selector: this.navigation('rules'), click: true },
       { title: simple ? '认识规则卡片' : '认识规则开关', text: simple ? '点击规则卡片会启用这一组并进入答案页。高亮只是位置示例，实际使用时按题型选择，不要全部开启。' : '名称右侧的开关控制整组规则，点击名称可展开子规则。高亮只是位置示例，实际使用时按题型选择，不要全部开启。', view: 'rules', selector: simple ? '#rules-view .rule-group--clickable .rule-group__name' : '#rules-view .rule-group__name .toggle', acknowledge: true },
       { title: '了解 AI 答案获取', text: '未支持的题型可在这里尝试 AI 获取。它会将脱敏样本发给所选 AI，仍可能含个人信息。新规则在这里预览，核对答案后才启用；此功能可选。', view: 'settings', selector: '#answerLearningEnabled', acknowledge: true },
@@ -55,11 +66,43 @@ export default class TutorialManager {
       { title: '查看答案', text: '点击高亮的「答案获取」。AI 新规则的待确认预览仍在设置页。', selector: this.navigation('answers'), click: true },
       { title: '确认获取开关', text: '打开题目前保持此开关开启，结果可复制或导出。遇到异常优先清缓存并重启；仍无结果时，再检查代理、增强模式、适用规则和此开关。', view: 'answers', selector: '#answers-view .view-panel__controls .toggle', acknowledge: true },
       { title: '遇到异常先清缓存并重启', text: '先结束正在进行的作答，确认缓存目录正确。点击顶部「清理缓存」，在日志区确认提示中短按「清理并重启」，之后重新打开题目；长按是仅清理。此处只学习入口，不必实际清理。', selector: '#clearCacheBtn', acknowledge: true },
-      mobile
-        ? { title: '仍报错时的排查顺序', text: '清缓存并重启后仍然报兼容或连接错误：先确认代理已启动、适用规则已开启，再重新打开题目。仍异常时查看监听日志，不要反复修改端口或重置证书。', acknowledge: true }
-        : { title: '新版仍报错时，先回退并还原', text: '清缓存重启后仍报兼容或连接错误：先回退旧版天学网，执行「还原天学网设置」，重启天学网，再启动 Auto366 代理并开启高亮的增强模式。仍异常时查看日志，不要反复修改端口或重置证书。', selector: '#toggleTunBtn', acknowledge: true },
+      { title: '新版仍报错时，先回退并还原', text: '清缓存重启后仍报兼容或连接错误：先回退旧版天学网，执行「还原天学网设置」，重启天学网，再启动 Auto366 代理并开启高亮的增强模式。仍异常时查看日志，不要反复修改端口或重置证书。', selector: '#toggleTunBtn', acknowledge: true },
       { title: '使用前的小测验', text: '每题选一个答案，全部答对即可完成。答错后可根据提示修改。', quiz: true },
     ];
+  }
+
+  /**
+   * 手机端专用教程：流程与桌面端完全不同。
+   *
+   * 手机端没有增强模式、进程加速、手动缓存路径这些桌面概念，也没有「安装系统
+   * CA 证书」这一步——抓包解密靠分发的天学网版本内置的抓包模块（up366-hook）
+   * 完成。完整流程：安装分发的天学网版本 → 启动代理 → 在「UP366 网络调试」
+   * 面板里接入代理 + 信任全部证书 + 下载不超时 → 打开天学网 → 悬浮窗监听。
+   * 手机端首次启动会跳过教程（`SKIP_DESKTOP_TUTORIAL`），这里主要是「重播教程」
+   * 的内容，因此步骤尽量自包含，读一遍就能照着做。
+   */
+  mobileSteps() {
+    return [
+      { title: '欢迎使用 Auto366 手机版', text: '本教学将带你掌握在手机上用 Auto366 自动获取天学网答案的方法。', welcome: true },
+      { title: '认识手机版', text: 'Auto366 手机版在手机本地起一个抓包代理（127.0.0.1），把天学网的请求拦下来解密、匹配答案。手机版不装系统证书，抓包靠分发的天学网版本内置的抓包模块完成。', acknowledge: true },
+      { title: '安装分发的天学网版本', text: '安装分发的天学网版本（已内置抓包模块，无需 root 或额外框架）。注意：分发包签名与原版不同，安装前需先卸载旧的天学网，且卸载会清除本地数据，请先记下并保存好账号信息（手机号、密码等）。装好后打开天学网，屏幕上会出现一个可拖动的悬浮「网」按钮。', acknowledge: true },
+      { title: '启动代理', text: '回到首页点「启动代理」，等状态显示已启动。失败时查看监听日志里的端口提示。', selector: '#toggleProxyBtn', acknowledge: true },
+      { title: '打开「UP366 网络调试」面板', text: '在天学网里点悬浮「网」按钮，展开「UP366 网络调试」面板。后续的代理和证书配置都在这个面板里完成，不需要进系统设置。', acknowledge: true },
+      { title: '在面板里接入代理', text: '在面板「应用全局代理」处：主机填 127.0.0.1、端口填 5291，勾选「启用代理」并点「应用代理」。这样天学网的请求才会被 Auto366 拦下来。', acknowledge: true },
+      { title: '勾选「信任全部证书」', text: '在面板「HTTPS 抓包」处勾选「信任全部证书」，跳过证书校验，Auto366 才能解密天学网的 HTTPS 流量。已建立的连接需重启天学网才生效。', acknowledge: true },
+      { title: '开启「下载不超时」', text: '手机性能有限，建议在面板「大文件下载」处开启「下载不超时（慢速下载保护）」，避免下载类请求因慢速网络被中途打断，导致题目下载不全。', acknowledge: true },
+      { title: '打开天学网', text: '点「打开天学网」按钮，Auto366 会自动拉起天学网 App。', selector: '#openUp366Btn', acknowledge: true },
+      { title: '进入悬浮窗模式监听', text: '做题前进入悬浮窗模式：监听日志会以小窗浮在天学网上方，边做题边看抓包和答案，不用来回切换。切回 Auto366 可查看完整日志。', acknowledge: true },
+      { title: '打开规则集', text: '点「规则集」，只开启当前题型需要的规则，保留兼容性保护。', selector: this.navigation('rules'), click: true },
+      { title: '查看答案', text: '点「答案获取」查看提取到的答案，结果可复制或导出。', selector: this.navigation('answers'), click: true },
+      { title: '异常时手动删除下载', text: '题目异常时，Auto366 受应用沙盒限制无法删除天学网的下载。请到天学网 App 内「设置 → 下载管理」手动删除对应题目，再重新打开题目。仍无结果时查看监听日志，确认代理已启动、面板配置已开启。', acknowledge: true },
+      { title: '使用前的小测验', text: '每题选一个答案，全部答对即可完成。答错后可根据提示修改。', quiz: true },
+    ];
+  }
+
+  /** 当前平台的小测验题目（桌面端 / 移动端各一套）。 */
+  questions() {
+    return document.documentElement.getAttribute('data-e2rn-mobile') === '1' ? MOBILE_QUESTIONS : QUESTIONS;
   }
   showTutorial(resume = false) {
     if (document.getElementById('agreement-overlay')?.classList.contains('is-visible')) return;
@@ -201,7 +244,7 @@ export default class TutorialManager {
     quiz.onchange = event => { this.quizAnswers.set(event.target.name, event.target.value); this.passed = false; document.getElementById('tutorialFeedback').textContent = '答案已修改，请重新检查。'; this.updateNext(); };
     if (step.quiz) {
       this.passed = false;
-      QUESTIONS.forEach((question, index) => {
+      this.questions().forEach((question, index) => {
         const field = document.createElement('fieldset'), legend = document.createElement('legend');
         legend.textContent = `${index + 1}. ${question.title}`; field.append(legend);
         question.options.forEach((option, choice) => {
@@ -235,14 +278,18 @@ export default class TutorialManager {
     if (this.steps()[this.currentPage].quiz) {
       if (!this.passed) {
         let score = 0;
-        QUESTIONS.forEach((question, index) => {
+        this.questions().forEach((question, index) => {
           const checked = document.querySelector(`input[name="tutorial-question-${index}"]:checked`);
           const correct = checked && Number(checked.value) === question.correct;
           if (correct) score++;
           document.querySelector(`[data-question="${index}"]`).textContent = (correct ? '正确。' : '请再想一想。') + question.explanation;
         });
-        this.passed = score === QUESTIONS.length;
-        document.getElementById('tutorialFeedback').textContent = this.passed ? '全部答对！教程完成不代表代理和增强模式已经开启，使用前仍需确认实际状态。' : `答对 ${score} / ${QUESTIONS.length}，修改后再检查。`;
+        this.passed = score === this.questions().length;
+        document.getElementById('tutorialFeedback').textContent = this.passed
+          ? (document.documentElement.getAttribute('data-e2rn-mobile') === '1'
+            ? '全部答对！教程完成不代表代理已经启动、up366-hook 面板已配置好，使用前仍需确认实际状态。'
+            : '全部答对！教程完成不代表代理和增强模式已经开启，使用前仍需确认实际状态。')
+          : `答对 ${score} / ${this.questions().length}，修改后再检查。`;
         this.updateNext(); return;
       }
       settingsStorage.setItem('tutorial-completed', 'true');

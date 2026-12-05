@@ -2,6 +2,7 @@ const moduleLog = require('../logging/index').create('更新');
 const { app } = require('electron');
 const ipcMain = require('../register').forModule('update');
 const { autoUpdater } = require('electron-updater');
+const { isMobile } = require('./platform');
 
 class UpdateManager {
   constructor(mainWindow) {
@@ -13,11 +14,9 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
-    autoUpdater.setFeedURL({
-      provider: 'github',
-      owner: 'cyrilguocode',
-      repo: 'Auto366'
-    });
+    autoUpdater.setFeedURL(isMobile
+      ? { provider: 'github', owner: 'cr-ziji', repo: 'uni-auto366' }
+      : { provider: 'github', owner: 'cyrilguocode', repo: 'Auto366' });
 
     autoUpdater.autoDownload = false;
 
@@ -78,8 +77,15 @@ class UpdateManager {
       }
     });
 
-    ipcMain.on('update-install', () => {
-      autoUpdater.quitAndInstall(false, true);
+    ipcMain.handle('update-install', async () => {
+      try {
+        // 移动端返回 { launched, needPermission }，桌面端 quitAndInstall 无返回。
+        const result = await autoUpdater.quitAndInstall(false, true);
+        return result ?? null;
+      } catch (error) {
+        moduleLog.error('安装更新失败：', error);
+        return { error: error && error.message ? error.message : String(error) };
+      }
     });
 
     ipcMain.handle('check-for-updates', () => {

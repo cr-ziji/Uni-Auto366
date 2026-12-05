@@ -2,6 +2,9 @@ import { createLogger } from '../../services/logger.js';
 const moduleLog = createLogger('更新');
 import settingsStorage from '../../services/settings.js';
 
+// 移动端由 asset server 在 `<html>` 上注入 data-e2rn-mobile="1"。
+const isMobile = () => document.documentElement.getAttribute('data-e2rn-mobile') === '1';
+
 export default {
 initUpdateSettings() {
     try {
@@ -196,8 +199,9 @@ showUpdateInstallDialog() {
         </div>
         <div class="modal__body">
           <div class="modal__install-message">
-            <p>新版本已下载完成，是否立即重启应用进行安装？</p>
-            <p class="modal__warning">安装过程中应用将会关闭，请确保已保存所有工作。</p>
+            ${isMobile()
+              ? '<p>新版本已下载完成，是否立即安装？</p><p class="modal__warning">将调用系统安装器完成安装，安装过程中请勿关闭 Auto366。</p>'
+              : '<p>新版本已下载完成，是否立即重启应用进行安装？</p><p class="modal__warning">安装过程中应用将会关闭，请确保已保存所有工作。</p>'}
           </div>
         </div>
         <div class="modal__footer">
@@ -214,16 +218,35 @@ showUpdateInstallDialog() {
     document.body.appendChild(installDialog);
   },
 
-installUpdate() {
-    const installDialog = document.getElementById('update-install-dialog');
-    if (installDialog) {
-      installDialog.remove();
-    }
-
+async installUpdate() {
     this.logManager.addInfoLog('正在安装更新...', "更新");
 
     if (window.electronAPI && window.electronAPI.updateInstall) {
-      window.electronAPI.updateInstall();
+      try {
+        const result = await window.electronAPI.updateInstall();
+        // 移动端在缺少「安装未知应用」权限时返回 needPermission，
+        // 此时保留安装弹窗并引导用户去系统设置授权后重试。
+        if (result && result.needPermission) {
+          const installDialog = document.getElementById('update-install-dialog');
+          if (installDialog) {
+            const msg = installDialog.querySelector('.modal__install-message');
+            if (msg) {
+              msg.innerHTML = '<p>请先在系统设置中允许 Auto366「安装未知应用」，然后返回应用再次点击「立即安装」。</p>';
+            }
+          }
+          return;
+        }
+        if (result && result.error) {
+          this.logManager.addErrorLog('安装更新失败: ' + result.error, "更新");
+        }
+      } catch (error) {
+        this.logManager.addErrorLog('安装更新失败: ' + (error && error.message ? error.message : error), "更新");
+      }
+    }
+
+    const installDialog = document.getElementById('update-install-dialog');
+    if (installDialog) {
+      installDialog.remove();
     }
   }
 };

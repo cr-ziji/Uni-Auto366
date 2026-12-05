@@ -105,8 +105,20 @@ initCacheSettings() {
 
 handleClearCache() {
     const resultDiv = document.getElementById('trafficLog');
+    const isMobile = document.documentElement.getAttribute('data-e2rn-mobile') === '1';
 
-    const confirmHtml = `
+    const confirmHtml = isMobile ? `
+      <div class="log-item log-item--warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        <span style="color:var(--color-danger);">确定要清理 Auto366 缓存吗？天学网缓存请在天学网 App 内「设置 → 下载管理」手动删除，此处仅清理 Auto366 的临时文件。</span>
+        <div class="log-item__actions">
+          <button class="btn--sm btn--cancel" id="cancelClearCacheBtn">取消</button>
+          <button class="btn--sm btn--danger" id="confirmClearCacheBtn">
+            <span>清理</span>
+          </button>
+        </div>
+      </div>
+    ` : `
       <div class="log-item log-item--warning">
         <i class="bi bi-exclamation-triangle"></i>
         <span style="color:var(--color-danger);">确定要清理所有缓存吗？此操作将清理 Auto366 临时文件和天学网缓存，不可撤销。</span>
@@ -141,6 +153,12 @@ _initConfirmClearCacheBtn() {
       cancelBtn.addEventListener('click', () => {
         cancelBtn.parentElement.parentElement.remove();
       });
+    }
+
+    // 移动端：天学网缓存需手动删除，这里只清理 Auto366 临时文件、不重启天学网。
+    if (document.documentElement.getAttribute('data-e2rn-mobile') === '1') {
+      btn.addEventListener('click', () => this._performClearCache());
+      return;
     }
 
     btn.addEventListener('mousedown', (e) => this._onClearBtnMouseDown(e));

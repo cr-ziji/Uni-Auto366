@@ -3,6 +3,7 @@ package com.auto366.mobile
 import android.app.Application
 import com.auto366.mobile.files.Auto366FilesPackage
 import com.auto366.mobile.net.Auto366NetPackage
+import com.auto366.mobile.updater.Auto366UpdaterPackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -20,6 +21,8 @@ class MainApplication : Application(), ReactApplication {
           add(Auto366NetPackage())
           // 文件选择 / 保存 / 打开（Electron dialog & shell 的移动端实现）
           add(Auto366FilesPackage())
+          // 应用内自动更新（GitHub Releases → APK 下载 → 安装）
+          add(Auto366UpdaterPackage())
         },
     )
   }

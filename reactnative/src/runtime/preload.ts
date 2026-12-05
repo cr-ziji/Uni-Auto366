@@ -161,7 +161,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 更新相关API
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   updateConfirm: () => ipcRenderer.send('update-confirm'),
-  updateInstall: () => ipcRenderer.send('update-install'),
+  updateInstall: () => ipcRenderer.invoke('update-install'),
   onUpdateAvailable: (callback) => ipcRenderer.on('update-available', (event, data) => callback(data)),
   onUpdateDownloadProgress: (callback) => ipcRenderer.on('update-download-progress', (event, data) => callback(data)),
   onUpdateDownloaded: (callback) => ipcRenderer.on('update-downloaded', callback),

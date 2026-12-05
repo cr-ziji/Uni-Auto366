@@ -119,7 +119,9 @@ class Auto366App {
       if (!document.getElementById('agreement-overlay')?.classList.contains('is-visible')) autoStart();
       else document.addEventListener('agreement-accepted', autoStart, { once: true });
 
-      this.logManager.addInfoLog('提示：新版天学网必须使用增强模式。遇到异常先清缓存并重启；仍报兼容或连接错误时，回退旧版天学网、还原天学网设置，再启动代理并使用增强模式', "界面");
+      this.logManager.addInfoLog(this.isMobilePlatform
+        ? '提示：请安装分发的天学网版本（需先卸载旧包并保存账号）。在天学网「网」面板把代理设为 127.0.0.1:5291，并开启「信任全部证书」「下载不超时」后使用。'
+        : '提示：新版天学网必须使用增强模式。遇到异常先清缓存并重启；仍报兼容或连接错误时，回退旧版天学网、还原天学网设置，再启动代理并使用增强模式', "界面");
 
       // 追踪应用启动完成
       this.captureEvent('app_initialized');
