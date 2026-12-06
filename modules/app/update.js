@@ -36,7 +36,10 @@ class UpdateManager {
         this.mainWindow.webContents.send('update-available', {
           version: info.version,
           releaseDate: info.releaseDate,
-          releaseNotes: releaseNotes
+          releaseNotes: releaseNotes,
+          // 移动端 shim 附带：真实当前版本、下载地址；桌面端为空。
+          currentVersion: info.currentVersion,
+          assetUrl: info._assetUrl || null
         });
       }
     });
@@ -102,7 +105,7 @@ class UpdateManager {
           autoUpdater.removeListener('error', failed);
           resolve(result);
         };
-        const available = info => finish({ hasUpdate: true, version: info.version, releaseNotes: info.releaseNotes, releaseDate: info.releaseDate });
+        const available = info => finish({ hasUpdate: true, version: info.version, releaseNotes: info.releaseNotes, releaseDate: info.releaseDate, currentVersion: info.currentVersion, assetUrl: info._assetUrl || null });
         const unavailable = () => finish({ hasUpdate: false, message: '当前已是最新版本' });
         const failed = error => finish({ hasUpdate: false, error: error.message });
         const timer = setTimeout(() => finish({ hasUpdate: false, message: '检查更新超时' }), 20000);

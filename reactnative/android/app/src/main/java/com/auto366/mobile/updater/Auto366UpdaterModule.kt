@@ -78,7 +78,10 @@ class Auto366UpdaterModule(
           conn.requestMethod = "GET"
           conn.connectTimeout = CONNECT_TIMEOUT
           conn.readTimeout = READ_TIMEOUT
-          conn.setRequestProperty("Accept", "application/vnd.github+json")
+          // html+json：让 GitHub 返回渲染好的 body_html（HTML），与桌面端
+          // electron-updater 的 releaseNotes 对齐；默认 vnd.github+json 只返回
+          // markdown 的 body，拿不到 body_html。
+          conn.setRequestProperty("Accept", "application/vnd.github.html+json")
           conn.setRequestProperty("User-Agent", "Auto366-Android")
           val code = conn.responseCode
           if (code !in 200..299) {
@@ -89,7 +92,10 @@ class Auto366UpdaterModule(
           val root = JSONObject(body)
 
           val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
-          val releaseNotes = root.optString("body", "").trim()
+          // 与 electron-updater 对齐：releaseNotes 返回 GitHub 已渲染好的 HTML
+          // （body_html），缺失时回退 markdown 原文 body。
+          val releaseNotes = root.optString("body_html", "").trim()
+            .ifEmpty { root.optString("body", "").trim() }
           val releaseDate = root.optString("published_at", "")
 
           var assetUrl = ""
@@ -97,15 +103,11 @@ class Auto366UpdaterModule(
           var assetSize = 0L
           val assets = root.optJSONArray("assets")
           if (assets != null) {
-            for (i in 0 until assets.length()) {
-              val asset = assets.getJSONObject(i)
-              val name = asset.optString("name", "")
-              if (name.lowercase(Locale.ROOT).endsWith(".apk")) {
-                assetUrl = asset.optString("browser_download_url", "")
-                assetName = name
-                assetSize = asset.optLong("size", 0L)
-                break
-              }
+            val picked = pickAsset(assets)
+            if (picked != null) {
+              assetUrl = picked.optString("browser_download_url", "")
+              assetName = picked.optString("name", "")
+              assetSize = picked.optLong("size", 0L)
             }
           }
 
@@ -211,6 +213,11 @@ class Auto366UpdaterModule(
         promise.reject("ENOENT", "APK 文件不存在：$filePath")
         return
       }
+      // 包名校验兜底：即使 checkForUpdates 选错资产，也能在安装前拦下天学网的包。
+      if (!isAuto366Package(file)) {
+        promise.reject("E_WRONG_PACKAGE", "更新包不是 Auto366 的安装包，已中止安装")
+        return
+      }
       val result = Arguments.createMap()
       if (Build.VERSION.SDK_INT >= 26 && !reactContext.packageManager.canRequestPackageInstalls()) {
         // 跳到系统「安装未知应用」设置页，用户允许后回应用再点一次安装。
@@ -238,6 +245,49 @@ class Auto366UpdaterModule(
       promise.resolve(result)
     } catch (e: Exception) {
       promise.reject("E_INSTALL", e)
+    }
+  }
+
+  /**
+   * 从 release 的 assets 里挑出「Auto366 自己的 APK」。
+   *
+   * 仓库可能同时提交 Auto366 的 APK 和天学网（up366）的 APK，不能见 `.apk` 就取
+   * 第一个。这里按优先级挑选：
+   *   1. 文件名含 `auto366`（不区分大小写）的 APK；
+   *   2. 没有任何 `auto366` 时，退回「排除含 `up366`/`tianxue` 的文件名」后取第一个 APK；
+   *   3. 仍没有则取第一个 APK（兜底，交给安装前的包名校验把最后一关）。
+   */
+  private fun pickAsset(assets: org.json.JSONArray): org.json.JSONObject? {
+    val apks = ArrayList<org.json.JSONObject>()
+    for (i in 0 until assets.length()) {
+      val asset = assets.optJSONObject(i) ?: continue
+      val name = asset.optString("name", "")
+      if (name.lowercase(Locale.ROOT).endsWith(".apk")) {
+        apks.add(asset)
+      }
+    }
+    if (apks.isEmpty()) return null
+
+    apks.firstOrNull {
+      it.optString("name", "").lowercase(Locale.ROOT).contains("auto366")
+    }?.let { return it }
+
+    apks.firstOrNull {
+      val n = it.optString("name", "").lowercase(Locale.ROOT)
+      !n.contains("up366") && !n.contains("tianxue")
+    }?.let { return it }
+
+    return apks.first()
+  }
+
+  /** 安装前校验：用包名确认这是 Auto366（com.auto366.mobile），不是天学网。 */
+  private fun isAuto366Package(file: File): Boolean {
+    return try {
+      val info = reactContext.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+      val pkg = info?.applicationInfo?.packageName ?: info?.packageName
+      pkg == reactContext.packageName
+    } catch (_: Exception) {
+      false
     }
   }
 

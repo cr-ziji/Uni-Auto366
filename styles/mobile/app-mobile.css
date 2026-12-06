@@ -440,7 +440,7 @@ html[data-e2rn-mobile="1"] .answers-view__toolbar {
     gap: 8px;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
 }
 
@@ -448,6 +448,14 @@ html[data-e2rn-mobile="1"] .answers-view__toolbar > * {
     width: 100%;
     min-width: 0;
     justify-content: center;
+}
+
+/* 三按钮一行，缩窄内边距/图标间距，避免窄屏下文字溢出 */
+html[data-e2rn-mobile="1"] .answers-view__toolbar .btn--import,
+html[data-e2rn-mobile="1"] .answers-view__toolbar .btn--share,
+html[data-e2rn-mobile="1"] .answers-view__toolbar .btn--export {
+    padding: 0 8px;
+    gap: 4px;
 }
 
 /* 隐藏的 file input 不参与网格布局 */
@@ -464,10 +472,17 @@ html[data-e2rn-mobile="1"] .export-menu .btn--export {
 }
 
 html[data-e2rn-mobile="1"] .export-menu__dropdown {
-    left: auto;
+    /* 左右都贴边，宽度与「导出答案」按钮对齐；去掉桌面端 translateX 动画避免定位跳动 */
+    left: 0;
     right: 0;
     transform: none;
-    min-width: 130px;
+    min-width: 0;
+    animation: none;
+}
+
+html[data-e2rn-mobile="1"] .export-menu__item {
+    white-space: nowrap;
+    padding: var(--space-sm) var(--space-xs);
 }
 
 /* 规则管理 */
@@ -1046,6 +1061,29 @@ html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-pa
     padding: 0 6px;
 }
 
+/* 触屏点击会同时触发 :hover / :focus / :focus-visible，把桌面端「悬停展开」动画
+   带进来：justify-content 切到 flex-start、span 左内边距变化、max-width 被限制，
+   于是按钮内容跳动、点击后残留左对齐（看起来像没居中）。这里统一还原为常显居中，
+   四个入口始终等分。 */
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:hover,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:focus,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:focus-visible,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:active {
+    max-width: none;
+    justify-content: center;
+    transition: none;
+}
+
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:hover > span,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:focus > span,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:focus-visible > span,
+html[data-e2rn-mobile="1"][data-ui="simple"][data-simple-page="app"] .control-panel .control-panel__cluster--simple-nav .control-panel__actions > button:active > span {
+    max-width: none;
+    opacity: 1;
+    padding-left: 6px;
+    transition: none;
+}
+
 /* ---------- 10. 控件一致性与触屏细节 ---------- */
 
 /* 手机上没有真正的滚动条，桌面的滚动条样式（约 10px 宽）会一直压在内容
@@ -1213,7 +1251,7 @@ html[data-e2rn-mobile="1"] .rule-group__actions .btn--rule {
     }
 
     html[data-e2rn-mobile="1"] .answers-view__toolbar {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     /* 横屏高度只有 360 上下，控制栏 / 页头 / 功能栏 / 底部导航各占 50 多

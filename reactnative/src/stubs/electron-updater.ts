@@ -2,17 +2,20 @@
  * `electron-updater` shim backed by the native in-app updater.
  *
  * The desktop build updates itself by downloading a GitHub release through
- * `electron-updater`. On Android / iOS the repository only publishes an APK
+ * `electron-updater`. The mobile repository only publishes an APK / IPA
  * (there is no `latest.yml`), so this shim keeps the exact `autoUpdater` API
  * surface that `modules/app/update.js` expects, but drives the native
  * `Auto366Updater` module instead of the npm package:
  *
  *  - `checkForUpdates()` -> native GitHub check, emits `update-available` /
  *    `update-not-available`;
- *  - `downloadUpdate()`  -> native APK download, emits `download-progress`
- *    then `update-downloaded`;
- *  - `quitAndInstall()`  -> native install (requests "unknown apps" permission
- *    on Android) and resolves with the install result.
+ *  - `downloadUpdate()`  -> (Android) native APK download, emits
+ *    `download-progress` then `update-downloaded`;
+ *  - `quitAndInstall()`  -> (Android) native install, requests the "unknown
+ *    apps" permission when needed and resolves with the install result.
+ *
+ * iOS only checks for updates (it cannot sideload an APK): its native module
+ * reports the latest version and the asset URL for manual download/sideload.
  *
  * When the native module is missing (older build, Jest, Expo Go) every method
  * degrades to the previous behaviour: `checkForUpdates` reports "no update".
@@ -38,7 +41,6 @@ export interface FeedURLOptions {
 export interface UpdateInfo {
   version?: string;
   releaseDate?: string;
-  releaseName?: string;
   releaseNotes?: string;
   files?: Array<{url: string; [key: string]: any}>;
   [key: string]: any;
@@ -48,6 +50,7 @@ export interface UpdateInfo {
 interface InternalUpdateInfo extends UpdateInfo {
   _assetUrl: string;
   _assetName: string;
+  currentVersion?: string;
 }
 
 export class AppUpdater extends EventEmitter {
@@ -97,9 +100,11 @@ export class AppUpdater extends EventEmitter {
       if (result.hasUpdate) {
         const info: InternalUpdateInfo = {
           version: result.latestVersion,
+          // 原生模块已返回 GitHub 渲染好的 HTML（body_html），与桌面端
+          // electron-updater 的 releaseNotes 格式一致，渲染层直接 innerHTML。
           releaseNotes: result.releaseNotes,
           releaseDate: result.releaseDate,
-          releaseName: result.latestVersion,
+          currentVersion: result.currentVersion,
           files: result.assetUrl ? [{url: result.assetUrl, name: result.assetName}] : [],
           _assetUrl: result.assetUrl,
           _assetName: result.assetName,

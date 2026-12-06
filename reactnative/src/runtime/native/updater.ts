@@ -2,13 +2,16 @@
  * Native in-app updater (`Auto366Updater` on Android and iOS).
  *
  * The desktop build updates itself through `electron-updater` by downloading a
- * GitHub release (`latest.yml`). The mobile repository only publishes an APK
- * (no `latest.yml`), so the update pipeline lives in a small native module:
+ * GitHub release (`latest.yml`). The mobile repository only publishes an APK /
+ * IPA (no `latest.yml`), so the update pipeline lives in a small native module:
  *
  *  - check    -> GitHub `releases/latest`, version comparison,
- *  - download -> APK download with progress events,
+ *  - download -> (Android) APK download with progress events,
  *  - install  -> (Android) request "unknown apps" permission and launch the
  *                system installer.
+ *
+ * iOS only implements `check` (it cannot sideload an APK) and returns the
+ * latest version plus the asset URL for manual download/sideload.
  *
  * Every function degrades to "not available" when the module is missing (older
  * builds, Jest, Expo Go), so the `electron-updater` shim falls back to the
@@ -23,6 +26,7 @@ export interface UpdateCheckResult {
   hasUpdate: boolean;
   currentVersion: string;
   latestVersion: string;
+  /** GitHub 渲染好的 HTML（body_html），与 electron-updater 的 releaseNotes 对齐。 */
   releaseNotes: string;
   releaseDate: string;
   assetUrl: string;

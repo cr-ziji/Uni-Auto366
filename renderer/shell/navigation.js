@@ -57,11 +57,14 @@ initSwitchToSimple() {
         if (window.app && window.app.rulesUI) {
           await window.app.rulesUI.loadRules();
         }
+        if (window.app && window.app.extensionRulesUI) {
+          window.app.extensionRulesUI.rerenderForUiMode();
+        }
       });
     }
   },
 
-initSimpleModeChrome() {
+  initSimpleModeChrome() {
     const pro = document.getElementById('settings-switch-to-professional');
     if (pro && window.electronAPI && window.electronAPI.switchUiMode) {
       pro.addEventListener('click', async () => {
@@ -73,6 +76,9 @@ initSimpleModeChrome() {
         }
         if (window.app && window.app.rulesUI) {
           await window.app.rulesUI.loadRules();
+        }
+        if (window.app && window.app.extensionRulesUI) {
+          window.app.extensionRulesUI.rerenderForUiMode();
         }
         this.state.syncSimpleControlPanelActive(this.state.currentView);
       });

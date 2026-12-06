@@ -69,6 +69,11 @@ interface WebViewProps {
   setBuiltInZoomControls?: boolean;
   /** Android: hides the zoom buttons (only relevant when zoom is enabled). */
   setDisplayZoomControls?: boolean;
+  /** Android: 'never' disables the over-scroll rubber-band that stretches the
+   *  whole WebView when the page has no scrollable content. */
+  overScrollMode?: 'always' | 'content' | 'never';
+  /** iOS: disables the bounce rubber-band at the edges of the scroll view. */
+  bounces?: boolean;
   injectedJavaScriptBeforeContentLoaded?: string;
   onMessage?: (event: WebViewMessageEvent) => void;
   onLoadEnd?: (event: any) => void;
@@ -247,6 +252,8 @@ export function Window({window, containerWidth, containerHeight}: WindowProps) {
           scalesPageToFit={!mobileLayout}
           setBuiltInZoomControls={false}
           setDisplayZoomControls={false}
+          overScrollMode="never"
+          bounces={false}
           injectedJavaScriptBeforeContentLoaded={preloadScript}
           onMessage={handleMessage}
           onLoadEnd={handleLoadEnd}

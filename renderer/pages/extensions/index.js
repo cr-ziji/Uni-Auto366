@@ -212,6 +212,14 @@ class ExtensionRulesUI {
     container.innerHTML = html;
   }
 
+  // 按当前 UI 模式重新渲染已加载的规则集列表（简易/专业模式切换时调用，
+  // 否则已加载的卡片会停留在切换前那套样式：简易版卡片切到专业模式后仍是简化样式）。
+  rerenderForUiMode() {
+    if (this.rulesets.length > 0) {
+      this.displayRulesets();
+    }
+  }
+
   // 检查已安装状态
   async checkInstalledStatus() {
     try {

@@ -1,9 +1,16 @@
 import { createLogger } from '../../services/logger.js';
 const moduleLog = createLogger('更新');
 import settingsStorage from '../../services/settings.js';
+import Utils from '../../utils.js';
 
 // 移动端由 asset server 在 `<html>` 上注入 data-e2rn-mobile="1"。
 const isMobile = () => document.documentElement.getAttribute('data-e2rn-mobile') === '1';
+// 具体平台（android / ios / win32 / darwin），由主进程 get-platform 写入 dataset。
+const platform = () => document.documentElement.dataset.auto366Platform || '';
+const isIos = () => platform() === 'ios';
+
+// 当前这次更新检测到的资产下载地址（iOS 侧载用），由 check/update-available 写入。
+let lastAssetUrl = '';
 
 export default {
 initUpdateSettings() {
@@ -65,8 +72,8 @@ async handleUpdateNotification() {
       });
     } else {
       this.logManager.addInfoLog('请访问官网下载最新版本', "更新");
-      if (window.electronAPI && window.electronAPI.openExternal) {
-        window.electronAPI.openExternal('https://366.cyril.qzz.io');
+      if (window.electronAPI && window.electronAPI.openUrl) {
+        window.electronAPI.openUrl('https://github.com/cr-ziji/uni-auto366/releases/latest');
       }
     }
   },
@@ -77,14 +84,39 @@ async showUpdatePanel(updateInfo) {
       existingPanel.remove();
     }
 
-    let currentVersion = '未知';
-    try {
-      if (window.electronAPI && window.electronAPI.getAppVersion) {
-        currentVersion = await window.electronAPI.getAppVersion();
+    // 记录下载地址（iOS 侧载「去下载」用）。
+    lastAssetUrl = updateInfo.assetUrl || '';
+
+    // 当前版本：移动端直接用 checkForUpdates 返回的真实版本（versionName / CFBundleShortVersionString），
+    // 桌面端走 getAppVersion（electron 应用版本）。
+    let currentVersion = updateInfo.currentVersion || '未知';
+    if (!isMobile() || !currentVersion) {
+      try {
+        if (window.electronAPI && window.electronAPI.getAppVersion) {
+          currentVersion = await window.electronAPI.getAppVersion();
+        }
+      } catch (error) {
+        moduleLog.error('获取应用版本失败:', error);
       }
-    } catch (error) {
-      moduleLog.error('获取应用版本失败:', error);
     }
+
+    // 更新说明：electron-updater 与移动端 shim 的 releaseNotes 现在都是 GitHub
+    // 渲染好的 HTML（原生模块取 body_html），统一直接内嵌，无需再转 markdown。
+    const changelogHtml = updateInfo.releaseNotes || '• 性能优化和错误修复<br>• 改进用户体验<br>• 新增功能和特性';
+
+    // iOS 只展示更新内容，不提供「立即更新」——引导用户手动下载未签名 .app/.ipa 侧载。
+    const footerHtml = isIos()
+      ? `<div class="modal__install-message">
+          <p>iOS 不支持应用内自动安装。请在电脑上下载未签名的 .app/.ipa 包，用侧载工具安装。</p>
+        </div>
+        <div class="modal__footer">
+          <button class="btn--cancel" onclick="this.closest('.modal--update').remove()">稍后提醒</button>
+          <button class="btn--primary" onclick="universalAnswerFeature.openReleaseDownload()">去下载</button>
+        </div>`
+      : `<div class="modal__footer">
+          <button class="btn--cancel" onclick="this.closest('.modal--update').remove()">稍后提醒</button>
+          <button class="btn--primary" onclick="universalAnswerFeature.startUpdateDownload('${updateInfo.version}')">立即更新</button>
+        </div>`;
 
     const updatePanel = document.createElement('div');
     updatePanel.id = 'update-panel';
@@ -101,32 +133,38 @@ async showUpdatePanel(updateInfo) {
           <div class="modal__version-info">
             <div class="modal__current-version">
               <span class="modal__version-label">当前版本:</span>
-              <span class="modal__version-number">${currentVersion}</span>
+              <span class="modal__version-number">${Utils.escapeHtml(currentVersion)}</span>
             </div>
             <div class="modal__new-version">
               <span class="modal__version-label">最新版本:</span>
-              <span class="modal__version-number is-highlight">${updateInfo.version}</span>
+              <span class="modal__version-number is-highlight">${Utils.escapeHtml(updateInfo.version)}</span>
             </div>
           </div>
           <div class="modal__changelog">
             <h4>更新内容:</h4>
             <div class="modal__changelog-content">
-              ${updateInfo.releaseNotes || '• 性能优化和错误修复<br>• 改进用户体验<br>• 新增功能和特性'}
+              ${changelogHtml}
             </div>
           </div>
         </div>
-        <div class="modal__footer">
-          <button class="btn--cancel" onclick="this.closest('.modal--update').remove()">
-            稍后提醒
-          </button>
-          <button class="btn--primary" onclick="universalAnswerFeature.startUpdateDownload('${updateInfo.version}')">
-            立即更新
-          </button>
-        </div>
+        ${footerHtml}
       </div>
     `;
 
     document.body.appendChild(updatePanel);
+  },
+
+openReleaseDownload() {
+    const updatePanel = document.getElementById('update-panel');
+    if (updatePanel) {
+      updatePanel.remove();
+    }
+
+    const url = lastAssetUrl || 'https://github.com/cr-ziji/uni-auto366/releases/latest';
+    this.logManager.addInfoLog('请在浏览器中下载未签名的 .app/.ipa 包并侧载', "更新");
+    if (window.electronAPI && window.electronAPI.openUrl) {
+      window.electronAPI.openUrl(url);
+    }
   },
 
 startUpdateDownload(version) {

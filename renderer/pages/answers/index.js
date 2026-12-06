@@ -37,46 +37,69 @@ class AnswersUI {
     const exportAnswersBtn = document.getElementById('exportAnswerBtn');
     const exportAnswerDropdown = document.getElementById('exportAnswerDropdown');
     const exportAnswerMenu = document.getElementById('exportAnswerMenu');
+    const isMobile = document.documentElement.getAttribute('data-e2rn-mobile') === '1';
+
+    const isDropdownVisible = () =>
+      !!exportAnswerDropdown && exportAnswerDropdown.classList.contains('is-visible');
+    const showDropdown = () => {
+      if (exportAnswerDropdown) exportAnswerDropdown.classList.add('is-visible');
+    };
+    const hideDropdown = () => {
+      if (exportAnswerDropdown) exportAnswerDropdown.classList.remove('is-visible');
+    };
+    const toggleDropdown = () => {
+      if (isDropdownVisible()) hideDropdown();
+      else showDropdown();
+    };
 
     if (exportAnswersBtn) {
       exportAnswersBtn.addEventListener('click', () => {
-        this.exportAnswersPdf();
+        if (isMobile) {
+          // 移动端没有 hover，点击按钮切换导出菜单（PDF / JSON）。
+          toggleDropdown();
+        } else {
+          // 桌面端：直接导出 PDF，JSON 通过悬停菜单选择。
+          this.exportAnswersPdf();
+        }
       });
     }
 
     if (exportAnswerDropdown) {
       exportAnswerDropdown.querySelectorAll('.export-menu__item').forEach(item => {
         item.addEventListener('click', () => {
+          hideDropdown();
           const action = item.dataset.action;
           if (action === 'json') {
             this.exportAnswersJson();
+          } else if (action === 'html') {
+            this.exportAnswersPdf();
           }
         });
       });
     }
 
-    // 悬停显示/隐藏导出 JSON 菜单
+    // 桌面端：悬停显示/隐藏导出菜单。
     let hideDropdownTimeout = null;
-    const showDropdown = () => {
-      if (hideDropdownTimeout) {
-        clearTimeout(hideDropdownTimeout);
-        hideDropdownTimeout = null;
-      }
-      if (exportAnswerDropdown) {
-        exportAnswerDropdown.classList.add('is-visible');
-      }
-    };
-    const hideDropdown = () => {
-      hideDropdownTimeout = setTimeout(() => {
-        if (exportAnswerDropdown) {
-          exportAnswerDropdown.classList.remove('is-visible');
+    if (exportAnswerMenu && !isMobile) {
+      exportAnswerMenu.addEventListener('mouseenter', () => {
+        if (hideDropdownTimeout) {
+          clearTimeout(hideDropdownTimeout);
+          hideDropdownTimeout = null;
         }
-      }, 150);
-    };
+        showDropdown();
+      });
+      exportAnswerMenu.addEventListener('mouseleave', () => {
+        hideDropdownTimeout = setTimeout(hideDropdown, 150);
+      });
+    }
 
-    if (exportAnswerMenu) {
-      exportAnswerMenu.addEventListener('mouseenter', showDropdown);
-      exportAnswerMenu.addEventListener('mouseleave', hideDropdown);
+    // 移动端：点击按钮外区域收起菜单。
+    if (isMobile) {
+      document.addEventListener('click', (event) => {
+        if (exportAnswerMenu && !exportAnswerMenu.contains(event.target) && isDropdownVisible()) {
+          hideDropdown();
+        }
+      });
     }
   }
 

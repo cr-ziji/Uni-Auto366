@@ -1,6 +1,6 @@
 {
   "name": "auto366",
-  "version": "0.10.0",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "assets": "node scripts/build-web-assets.js",
@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "bundle:android": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res",
-    "bundle:ios": "react-native bundle --platform ios --dev false --entry-file index.js --bundle-output ios/main.jsbundle --assets-dest ios"
+    "bundle:ios": "react-native bundle --platform ios --dev false --entry-file index.js --bundle-output ios/main.jsbundle --assets-dest ios",
+    "postversion": "rn-versioning --write",
+    "version:write": "rn-versioning --write"
   },
   "dependencies": {
     "assert": "^2.1.0",
@@ -64,6 +66,7 @@
     "prettier": "^3.9.10",
     "react-test-renderer": "19.3.1",
     "regenerator-runtime": "^0.13.11",
+    "rn-versioning": "^0.11.0",
     "typescript": "^6.0.3"
   },
   "engines": {

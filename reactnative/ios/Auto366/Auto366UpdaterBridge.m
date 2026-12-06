@@ -11,20 +11,11 @@
 //
 
 #import <React/RCTBridgeModule.h>
-#import <React/RCTEventEmitter.h>
 
-@interface RCT_EXTERN_MODULE(Auto366Updater, RCTEventEmitter)
+@interface RCT_EXTERN_MODULE(Auto366Updater, NSObject)
 
 RCT_EXTERN_METHOD(checkForUpdates:(NSString *)owner
                   repo:(NSString *)repo
-                  resolver:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(downloadUpdate:(NSString *)url
-                  resolver:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(installUpdate:(NSString *)filePath
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
