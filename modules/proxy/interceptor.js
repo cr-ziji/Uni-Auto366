@@ -7,6 +7,27 @@ const Proxy = require('http-mitm-proxy').Proxy;
 const CaptureBody = require('./capture');
 
 module.exports = {
+  /**
+   * 判断 host 是否为代理自身的监听地址（回环 / localhost / 局域网 IP）。
+   * 用于识别「普通访问」——浏览器直接打开代理端口，而非把代理当代理转发。
+   */
+  _isProxySelfHost(host) {
+    if (!host) return true;
+    const h = String(host).replace(/^\[|\]$/g, '').toLowerCase();
+    if (h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '0.0.0.0') return true;
+    try {
+      return require('../app/lan').getLanAddresses().includes(h);
+    } catch (e) {
+      return false;
+    }
+  },
+
+  /** 普通访问代理端口时返回的「服务运行中」提示页，风格对齐 bucket 服务器首页。 */
+  _proxyRunningStatusHtml() {
+    const port = this.proxyPort;
+    return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Auto366 Proxy Server</title><style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#333;line-height:1.6}h1{color:#1a73e8;font-size:22px}code{background:#f1f3f4;padding:2px 6px;border-radius:4px}</style></head><body><h1>Auto366 Proxy Server</h1><p>代理服务器运行中...</p><p>此端口是抓包/改包代理端口，请将客户端代理设置为 <code>127.0.0.1:' + port + '</code>，而不是直接浏览本地址。</p></body></html>';
+  },
+
   async finishStreamedCapture(capture, info, url, learningInfo) {
     const name = this._resolveDownloadFileName(info, url);
     const isFile = /application\/octet-stream|application\/(x-)?zip|binary\/octet-stream|image/.test(info.contentType || '');
@@ -148,6 +169,15 @@ startProxyPromise() {
       });
 
       this.proxy.onRequest((ctx, callback) => {
+        // 普通访问（浏览器直接打开代理端口，非代理转发）：返回运行中提示并短路，
+        // 否则 origin-form 请求会把 host（127.0.0.1:代理端口）当目标转发回代理自身形成自连。
+        const target = ctx.proxyToServerRequestOptions;
+        if (!ctx.isSSL && target && target.port === this.proxyPort && this._isProxySelfHost(target.host)) {
+          ctx.proxyToClientResponse.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          ctx.proxyToClientResponse.end(this._proxyRunningStatusHtml());
+          return; // 不调用 callback，阻止继续转发
+        }
+
         // Keep the legacy URL used by existing rule patterns; captures retain the actual scheme.
         const protocol = "http";
         const fullUrl = `${protocol}://${ctx.clientToProxyRequest.headers.host}${ctx.clientToProxyRequest.url}`;
