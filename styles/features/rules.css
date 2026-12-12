@@ -203,6 +203,82 @@
     display: none;
 }
 
+/* 平台大索引分区：手机版 / 电脑版，标题行可折叠，非本平台默认折叠 */
+.rule-platform-section {
+    margin-bottom: var(--space-xl);
+}
+
+.rule-platform-section__header {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md) var(--space-xl);
+    background: var(--color-bg-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    color: var(--color-text);
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-semibold);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--ease-fast), box-shadow var(--ease-fast);
+}
+
+.rule-platform-section__header:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: 0 2px 8px var(--shadow-color-black-15);
+}
+
+.rule-platform-section__header > i:first-child {
+    color: var(--color-primary);
+}
+
+.rule-platform-section[data-platform="desktop"] .rule-platform-section__header > i:first-child {
+    color: var(--color-blue-accent);
+}
+
+.rule-platform-section__count {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-normal);
+}
+
+/* 分区标题上的「添加」按钮：沿用 btn--primary 实心主色样式，此处仅处理布局定位 */
+.rule-platform-section__add {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.rule-platform-section__chevron {
+    color: var(--color-text-muted);
+    transition: transform var(--ease-fast);
+}
+
+.rule-platform-section__content {
+    margin-top: var(--space-md);
+    animation: platformSectionIn var(--ease-normal);
+}
+
+.rule-platform-section__content.is-collapsed {
+    display: none;
+}
+
+@keyframes platformSectionIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 平台标签已移除：简易模式改为按端分组，端名作为框标题统一显示。 */
+
 .rules-list__group-empty {
     padding: var(--space-xl);
     text-align: center;

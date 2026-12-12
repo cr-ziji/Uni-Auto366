@@ -21,18 +21,26 @@ class RulesUI {
     } catch (e) {
       this.collapsedGroups = new Set();
     }
+
+    // 平台大索引（手机版/电脑版）的折叠状态：Map<platform, boolean collapsed>
+    this.platformCollapsed = new Map();
+    try {
+      const saved = settingsStorage.getItem('collapsedPlatformSections');
+      if (saved) {
+        const obj = JSON.parse(saved);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          for (const [key, value] of Object.entries(obj)) {
+            this.platformCollapsed.set(key, !!value);
+          }
+        }
+      }
+    } catch (e) {
+      this.platformCollapsed = new Map();
+    }
   }
 
   // 初始化规则事件监听器
   initRuleEventListeners() {
-    // 添加规则集按钮
-    const addRuleGroupBtn = document.getElementById('addRuleGroupBtn');
-    if (addRuleGroupBtn) {
-      addRuleGroupBtn.addEventListener('click', () => {
-        this.showRuleGroupModal();
-      });
-    }
-
     // 规则集模态框事件
     const closeRuleGroupModal = document.getElementById('closeRuleGroupModal');
     if (closeRuleGroupModal) {
@@ -128,6 +136,182 @@ class RulesUI {
     }
   }
 
+  // 当前运行平台对应的规则集平台标签：手机端为 mobile，桌面端为 desktop。
+  _getNativePlatform() {
+    // data-e2rn-mobile 由 asset server 注入到 <html>，比 get-platform 更早可用。
+    if (document.documentElement.getAttribute('data-e2rn-mobile') === '1') return 'mobile';
+    const platform = document.documentElement.getAttribute('data-auto366-platform') || '';
+    if (platform === 'android' || platform === 'ios') return 'mobile';
+    return 'desktop';
+  }
+
+  // 平台展示顺序：本平台在前，其它平台在后。
+  _platformOrder() {
+    return this._getNativePlatform() === 'mobile' ? ['mobile', 'desktop'] : ['desktop', 'mobile'];
+  }
+
+  // 平台展示元信息（图标 + 中文名），与复杂 UI 保持一致的图标语义。
+  _platformMeta() {
+    return {
+      mobile: { label: '手机版', icon: 'bi-phone' },
+      desktop: { label: '电脑版', icon: 'bi-laptop' },
+    };
+  }
+
+  // 按端分组的规则集：未标注 platform 的旧/第三方规则集归到本平台。
+  _groupByPlatform(rulesets) {
+    const native = this._getNativePlatform();
+    return {
+      mobile: rulesets.filter(g => g.platform === 'mobile' || (!g.platform && native === 'mobile')),
+      desktop: rulesets.filter(g => g.platform === 'desktop' || (!g.platform && native === 'desktop')),
+    };
+  }
+
+  // 构建一个「端大框」：标题行（图标 + 端名 + 数量 + 折叠箭头）+ 内容区。
+  // 简易模式不再提供「添加规则集」按钮（仅专业模式可添加）；大框支持折叠。
+  _buildSimplePlatformGroup(platform, meta, count, bodyHTML) {
+    const collapsed = this._isPlatformCollapsed(platform);
+    return `
+      <section class="simple-platform-group${collapsed ? ' is-collapsed' : ''}" data-platform="${platform}">
+        <button type="button" class="simple-platform-group__header" data-collapsed="${collapsed}" onclick="universalAnswerFeature.toggleSimplePlatformSection(this)">
+          <i class="bi ${meta.icon}"></i>
+          <span class="simple-platform-group__title">${meta.label}</span>
+          <span class="simple-platform-group__count">${count}</span>
+          <i class="bi ${collapsed ? 'bi-chevron-right' : 'bi-chevron-down'} simple-platform-group__chevron"></i>
+        </button>
+        <div class="simple-platform-group__body${collapsed ? ' is-collapsed' : ''}">${bodyHTML}</div>
+      </section>
+    `;
+  }
+
+  // 简易模式规则管理视图里的单个规则集条目（无端名标签）。
+  _buildSimpleRuleGroupHTML(group) {
+    return `
+      <div class="rule-group rule-group--clickable${group.enabled ? ' rule-group--enabled' : ''}" data-group-id="${group.id}" onclick="universalAnswerFeature.enterSimpleRuleset('${group.id}')">
+        <div class="rule-group__header">
+          <div class="rule-group__info">
+            <div class="rule-group__name">
+              <i class="bi bi-collection"></i>
+              ${group.name || '未命名规则集'}
+            </div>
+            ${group.description ? `<div class="rule-group__description">${group.description}</div>` : ''}
+          </div>
+          <div class="rule-group__actions">
+            <button class="btn--rule btn--delete" onclick="event.stopPropagation();universalAnswerFeature.deleteSimpleRuleset('${group.id}')" title="删除规则集">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 生成单个规则集的复杂 UI HTML（本平台与其它平台共用）。
+  _buildRuleGroupHTML(group) {
+    const groupRules = group.rules || [];
+    const isCollapsed = this.collapsedGroups.has(group.id);
+    const contentClass = isCollapsed ? 'rule-group__content is-collapsed' : 'rule-group__content';
+
+    return `
+      <div class="rule-group" data-group-id="${group.id}">
+        <div class="rule-group__header" data-group-id="${group.id}">
+          <div class="rule-group__info">
+            <div class="rule-group__name">
+              <i class="bi bi-collection"></i>
+              ${group.name || '未命名规则集'}
+              <label class="toggle">
+                <input type="checkbox" ${group.enabled ? 'checked' : ''}
+                       onchange="universalAnswerFeature.toggleRule('${group.id}', this.checked)">
+                <span class="toggle__slider"></span>
+              </label>
+              <span class="rules-list__count">(${groupRules.length} 个规则)</span>
+            </div>
+            ${group.description ? `<div class="rule-group__description">${group.description}</div>` : ''}
+            ${group.author ? `<div class="rule-group__author">作者: ${group.author}</div>` : ''}
+          </div>
+          <div class="rule-group__actions">
+            <button class="btn--rule btn--add-rule" onclick="event.stopPropagation();universalAnswerFeature.showRuleModal(null, '${group.id}')" title="添加规则">
+              <i class="bi bi-plus"></i>
+            </button>
+            <button class="btn--rule btn--edit" onclick="event.stopPropagation();universalAnswerFeature.editRuleGroup('${group.id}')" title="编辑规则集">
+              <i class="bi bi-pencil"></i>
+            </button>
+            ${this.hasTriggersInGroup(groupRules) ? `
+            <button class="btn--rule btn--reset" onclick="event.stopPropagation();universalAnswerFeature.resetRuleTriggers('${group.id}')" title="重置触发次数">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            ` : ''}
+            <button class="btn--rule btn--delete" onclick="event.stopPropagation();universalAnswerFeature.deleteRule('${group.id}')" title="删除规则集">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+        <div class="${contentClass}">
+          ${this.generateGroupRulesHtml(groupRules, group.enabled, group.id)}
+        </div>
+      </div>
+    `;
+  }
+
+  // 平台大索引（手机版/电脑版）默认折叠态：无用户手动状态时，非本平台折叠、本平台展开。
+  _isPlatformCollapsed(platform) {
+    if (this.platformCollapsed.has(platform)) return this.platformCollapsed.get(platform);
+    return platform !== this._getNativePlatform();
+  }
+
+  // 展开/收起平台大索引（手机版 / 电脑版）分区。
+  togglePlatformSection(headerEl) {
+    if (!headerEl) return;
+    const section = headerEl.closest('.rule-platform-section');
+    const platform = section?.getAttribute('data-platform');
+    const content = section?.querySelector('.rule-platform-section__content');
+    if (!content) return;
+    const isCollapsed = content.classList.contains('is-collapsed');
+    const willCollapse = !isCollapsed;
+    content.classList.toggle('is-collapsed', willCollapse);
+    headerEl.setAttribute('data-collapsed', String(willCollapse));
+    const chevron = headerEl.querySelector('.rule-platform-section__chevron');
+    if (chevron) {
+      chevron.className = `bi ${willCollapse ? 'bi-chevron-right' : 'bi-chevron-down'} rule-platform-section__chevron`;
+    }
+    // 持久化平台分区折叠状态，避免规则集变动后渲染时被还原。
+    if (platform) {
+      this.platformCollapsed.set(platform, willCollapse);
+      try {
+        settingsStorage.setItem('collapsedPlatformSections', JSON.stringify(Object.fromEntries(this.platformCollapsed)));
+      } catch (e) {
+        // 忽略存储失败
+      }
+    }
+  }
+
+  // 展开/收起简易模式「端大框」（手机版 / 电脑版）分区。
+  // 与专业模式共用同一份折叠状态（collapsedPlatformSections），切换 UI 后状态保持一致。
+  toggleSimplePlatformSection(headerEl) {
+    if (!headerEl) return;
+    const section = headerEl.closest('.simple-platform-group');
+    const platform = section?.getAttribute('data-platform');
+    const body = section?.querySelector('.simple-platform-group__body');
+    if (!body) return;
+    const isCollapsed = body.classList.contains('is-collapsed');
+    const willCollapse = !isCollapsed;
+    body.classList.toggle('is-collapsed', willCollapse);
+    section.classList.toggle('is-collapsed', willCollapse);
+    headerEl.setAttribute('data-collapsed', String(willCollapse));
+    const chevron = headerEl.querySelector('.simple-platform-group__chevron');
+    if (chevron) {
+      chevron.className = `bi ${willCollapse ? 'bi-chevron-right' : 'bi-chevron-down'} simple-platform-group__chevron`;
+    }
+    if (platform) {
+      this.platformCollapsed.set(platform, willCollapse);
+      try {
+        settingsStorage.setItem('collapsedPlatformSections', JSON.stringify(Object.fromEntries(this.platformCollapsed)));
+      } catch (e) {
+        // 忽略存储失败
+      }
+    }
+  }
+
   // 显示规则
   displayRules(rulesets) {
     const rulesContent = document.querySelector('#rules-view .rules-content');
@@ -138,93 +322,67 @@ class RulesUI {
         <div class="rules-list__empty">
           <i class="bi bi-collection"></i>
           <p>暂无规则集配置</p>
-          <p class="text--muted">点击上方按钮添加新规则集</p>
+          <p class="text--muted">点击对应端标题上的「添加」按钮新建规则集</p>
         </div>
       `;
       return;
     }
 
     if (isSimple) {
-      if (rulesets.length === 0) {
-        rulesContent.innerHTML = `
-          <div class="rules-list__empty">
-          <i class="bi bi-collection"></i>
-          <p>暂无规则集</p>
-          <p class="text--muted">请到扩展规则集安装</p>
-          </div>
-        `;
-        return;
+      // 简易模式按端分组：手机版 / 电脑版各一个大框，端名作为框标题统一显示。
+      const meta = this._platformMeta();
+      const groupsByPlatform = this._groupByPlatform(rulesets);
+      let html = '<div class="rules-list">';
+      for (const platform of this._platformOrder()) {
+        const groups = groupsByPlatform[platform];
+        const body = groups.length > 0
+          ? groups.map(group => this._buildSimpleRuleGroupHTML(group)).join('')
+          : '<div class="simple-platform-group__empty"><i class="bi bi-info-circle"></i><span>该端暂无规则集</span></div>';
+        html += this._buildSimplePlatformGroup(platform, meta[platform], groups.length, body);
       }
-      const html = rulesets.map(group => `
-        <div class="rule-group rule-group--clickable${group.enabled ? ' rule-group--enabled' : ''}" data-group-id="${group.id}" onclick="universalAnswerFeature.enterSimpleRuleset('${group.id}')">
-          <div class="rule-group__header">
-            <div class="rule-group__info">
-              <div class="rule-group__name">
-                <i class="bi bi-collection"></i>
-                ${group.name || '未命名规则集'}
-              </div>
-              ${group.description ? `<div class="rule-group__description">${group.description}</div>` : ''}
-            </div>
-            <div class="rule-group__actions">
-              <button class="btn--rule btn--delete" onclick="event.stopPropagation();universalAnswerFeature.deleteSimpleRuleset('${group.id}')" title="删除规则集">
-                <i class="bi bi-trash"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      `).join('');
-      rulesContent.innerHTML = `<div class="rules-list">${html}</div>`;
+      html += '</div>';
+      rulesContent.innerHTML = html;
       return;
     }
 
-    let html = '<div class="rules-list">';
+    const nativePlatform = this._getNativePlatform();
 
-    rulesets.forEach(group => {
-      const groupRules = group.rules || [];
-      const isCollapsed = this.collapsedGroups.has(group.id);
-      const contentClass = isCollapsed ? 'rule-group__content is-collapsed' : 'rule-group__content';
+    // 按平台分组；未标注 platform 的旧/第三方规则集归到本平台。
+    const platformGroups = {
+      mobile: rulesets.filter(g => g.platform === 'mobile' || (!g.platform && nativePlatform === 'mobile')),
+      desktop: rulesets.filter(g => g.platform === 'desktop' || (!g.platform && nativePlatform === 'desktop')),
+    };
+    const platformMeta = {
+      mobile: { label: '手机版', icon: 'bi-phone' },
+      desktop: { label: '电脑版', icon: 'bi-laptop' },
+    };
+
+    let html = '<div class="rules-list">';
+    for (const platform of ['mobile', 'desktop']) {
+      const groups = platformGroups[platform];
+      const meta = platformMeta[platform];
+      const collapsed = this._isPlatformCollapsed(platform);
+      const body = groups.length > 0
+        ? groups.map(group => this._buildRuleGroupHTML(group)).join('')
+        : '<div class="rules-list__group-empty"><i class="bi bi-info-circle"></i><span>该平台暂无规则集</span></div>';
 
       html += `
-        <div class="rule-group" data-group-id="${group.id}">
-          <div class="rule-group__header" data-group-id="${group.id}">
-            <div class="rule-group__info">
-              <div class="rule-group__name">
-                <i class="bi bi-collection"></i>
-                ${group.name || '未命名规则集'}
-                <label class="toggle">
-                  <input type="checkbox" ${group.enabled ? 'checked' : ''}
-                         onchange="universalAnswerFeature.toggleRule('${group.id}', this.checked)">
-                  <span class="toggle__slider"></span>
-                </label>
-                <span class="rules-list__count">(${groupRules.length} 个规则)</span>
-              </div>
-              ${group.description ? `<div class="rule-group__description">${group.description}</div>` : ''}
-              ${group.author ? `<div class="rule-group__author">作者: ${group.author}</div>` : ''}
-            </div>
-            <div class="rule-group__actions">
-              <button class="btn--rule btn--add-rule" onclick="event.stopPropagation();universalAnswerFeature.showRuleModal(null, '${group.id}')" title="添加规则">
-                <i class="bi bi-plus"></i>
-              </button>
-              <button class="btn--rule btn--edit" onclick="event.stopPropagation();universalAnswerFeature.editRuleGroup('${group.id}')" title="编辑规则集">
-                <i class="bi bi-pencil"></i>
-              </button>
-              ${this.hasTriggersInGroup(groupRules) ? `
-              <button class="btn--rule btn--reset" onclick="event.stopPropagation();universalAnswerFeature.resetRuleTriggers('${group.id}')" title="重置触发次数">
-                <i class="bi bi-arrow-clockwise"></i>
-              </button>
-              ` : ''}
-              <button class="btn--rule btn--delete" onclick="event.stopPropagation();universalAnswerFeature.deleteRule('${group.id}')" title="删除规则集">
-                <i class="bi bi-trash"></i>
-              </button>
-            </div>
+        <div class="rule-platform-section" data-platform="${platform}">
+          <div class="rule-platform-section__header" data-collapsed="${collapsed}" onclick="universalAnswerFeature.togglePlatformSection(this)">
+            <i class="bi ${meta.icon}"></i>
+            <span>${meta.label}</span>
+            <span class="rule-platform-section__count">${groups.length}</span>
+            <button type="button" class="btn--rule btn--add-rule rule-platform-section__add" onclick="event.stopPropagation();universalAnswerFeature.showRuleGroupModal(null, '${platform}')" title="添加${meta.label}规则集">
+              <i class="bi bi-plus"></i>
+            </button>
+            <i class="bi ${collapsed ? 'bi-chevron-right' : 'bi-chevron-down'} rule-platform-section__chevron"></i>
           </div>
-          <div class="${contentClass}">
-            ${this.generateGroupRulesHtml(groupRules, group.enabled, group.id)}
+          <div class="rule-platform-section__content${collapsed ? ' is-collapsed' : ''}">
+            ${body}
           </div>
         </div>
       `;
-    });
-
+    }
     html += '</div>';
     rulesContent.innerHTML = html;
 
@@ -699,6 +857,7 @@ class RulesUI {
       rulesets = await window.electronAPI.getRules();
     } catch (e) {
       grid.innerHTML = '';
+      grid.className = '';
       if (emptyEl) {
         emptyEl.hidden = false;
         emptyEl.textContent = '无法加载规则集列表';
@@ -707,6 +866,7 @@ class RulesUI {
     }
     if (rulesets.length === 0) {
       grid.innerHTML = '';
+      grid.className = '';
       if (emptyEl) {
         emptyEl.hidden = false;
         emptyEl.textContent = '暂无已安装的规则集，请在专业模式下从扩展规则集安装或导入。';
@@ -716,13 +876,20 @@ class RulesUI {
     if (emptyEl) {
       emptyEl.hidden = true;
     }
-    grid.innerHTML = rulesets.map((g) => {
-      const name = Utils.escapeHtml(g.name || '未命名规则集');
-      const desc = Utils.escapeHtml(g.description || '无描述');
-      const gid = Utils.escapeHtml(String(g.id));
-      const active = g.enabled ? ' simple-home__card is-active' : ' simple-home__card';
-      return `<button type="button" class="${active}" data-group-id="${gid}"><h3>${name}</h3><p>${desc}</p></button>`;
-    }).join('');
+
+    // 简易模式主页按端分组：手机版 / 电脑版各一个大框，端名作为框标题统一显示。
+    const meta = this._platformMeta();
+    const groupsByPlatform = this._groupByPlatform(rulesets);
+    let html = '';
+    for (const platform of this._platformOrder()) {
+      const groups = groupsByPlatform[platform];
+      const body = groups.length > 0
+        ? `<div class="simple-home__grid">${groups.map(g => this._buildSimpleHomeCardHTML(g)).join('')}</div>`
+        : '<div class="simple-platform-group__empty"><i class="bi bi-info-circle"></i><span>该端暂无规则集</span></div>';
+      html += this._buildSimplePlatformGroup(platform, meta[platform], groups.length, body);
+    }
+    grid.className = 'simple-home__groups';
+    grid.innerHTML = html;
     grid.querySelectorAll('.simple-home__card').forEach((card) => {
       card.addEventListener('click', () => {
         const gid = card.getAttribute('data-group-id');
@@ -731,6 +898,15 @@ class RulesUI {
         }
       });
     });
+  }
+
+  // 简易模式主页卡片（无端名标签）。
+  _buildSimpleHomeCardHTML(g) {
+    const name = Utils.escapeHtml(g.name || '未命名规则集');
+    const desc = Utils.escapeHtml(g.description || '无描述');
+    const gid = Utils.escapeHtml(String(g.id));
+    const active = g.enabled ? ' simple-home__card is-active' : ' simple-home__card';
+    return `<button type="button" class="${active}" data-group-id="${gid}"><h3>${name}</h3><p>${desc}</p></button>`;
   }
 
   // 删除简单模式规则集

@@ -533,7 +533,9 @@ startProxyPromise() {
         return callback();
       });
 
-      this.proxy.listen({ host: '127.0.0.1', port: this.proxyPort }, error => error ? reject(error) : resolve());
+      // 局域网开关打开时监听 0.0.0.0，否则只监听本机回环。
+      const host = require('../app/lan').listenHost();
+      this.proxy.listen({ host, port: this.proxyPort }, error => error ? reject(error) : resolve());
     });
   }
 };

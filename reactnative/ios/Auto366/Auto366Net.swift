@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Security
+import Darwin
 
 /**
  * 原生 TCP / TLS 传输层（iOS）。
@@ -320,6 +321,51 @@ final class Auto366Net: RCTEventEmitter {
   func setNoDelay(_ socketId: String, value: Bool) {
     // Network.framework 的 TCP 选项在创建连接时确定，之后改不了；所有连接
     // 创建时已经开了 `noDelay`（见 `tcpOptions()`），这里只保持接口兼容。
+  }
+
+  @objc(getLocalIp:resolver:rejecter:)
+  func getLocalIp(
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    ioQueue.async {
+      resolve(Self.localIp())
+    }
+  }
+
+  /// 枚举网卡返回当前内网 IPv4（优先 192.168.x / 10.x / 172.16-31.x，其次任意非回环）。
+  private static func localIp() -> String? {
+    var address: String?
+    var ifaddr: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
+    defer { freeifaddrs(ifaddr) }
+    var ptr: UnsafeMutablePointer<ifaddrs>? = first
+    while let current = ptr {
+      defer { ptr = current.pointee.ifa_next }
+      guard let sa = current.pointee.ifa_addr else { continue }
+      let flags = Int32(current.pointee.ifa_flags)
+      guard (flags & IFF_UP) != 0, (flags & IFF_LOOPBACK) == 0 else { continue }
+      guard sa.pointee.sa_family == UInt8(AF_INET) else { continue }
+      var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+      if getnameinfo(
+        sa,
+        socklen_t(sa.pointee.sa_len),
+        &hostname,
+        socklen_t(hostname.count),
+        nil,
+        0,
+        NI_NUMERICHOST
+      ) == 0 {
+        let ip = String(cString: hostname)
+        let parts = ip.split(separator: ".")
+        let second = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
+        let isPrivate = ip.hasPrefix("192.168.") || ip.hasPrefix("10.") ||
+          (ip.hasPrefix("172.") && second >= 16 && second <= 31)
+        if isPrivate { return ip }
+        if address == nil { address = ip }
+      }
+    }
+    return address
   }
 
   @objc(tunnel:host:port:restBase64:useTls:resolver:rejecter:)

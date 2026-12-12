@@ -192,7 +192,7 @@ class ProxyServer {
         server.close();
         resolve(false); // 端口未被占用
       });
-      server.listen(port, '127.0.0.1');
+      server.listen(port, require('../app/lan').listenHost());
     });
   }
 
@@ -437,16 +437,39 @@ class ProxyServer {
       throw error;
     }
 
-    moduleLog.log(`万能答案获取代理服务器已启动: 127.0.0.1:${this.proxyPort}`);
+    const lan = require('../app/lan');
+    const host = lan.listenHost();
+    const lanEnabled = lan.isLanEnabled();
+    const lanAddresses = lanEnabled ? await lan.refreshLanAddresses() : [];
+
+    if (lanEnabled) {
+      if (lanAddresses.length > 0) {
+        for (const address of lanAddresses) {
+          moduleLog.log(`局域网代理地址: ${address}:${this.proxyPort}`);
+        }
+        this.safeIpcSend('rule-log', moduleLog.event({
+          type: 'info',
+          message: `已开放代理到局域网，内网地址: ${lanAddresses.map(a => `${a}:${this.proxyPort}`).join('、')}`
+        }));
+      } else {
+        moduleLog.log('已开放代理到局域网，但未检测到内网 IPv4 地址');
+      }
+    }
+
+    moduleLog.log(`万能答案获取代理服务器已启动: ${host}:${this.proxyPort}`);
     this.isRunning = true;
     this.safeIpcSend('proxy-status', {
       running: true,
-      host: '127.0.0.1',
+      host,
       port: this.proxyPort.toString(),
-      message: `代理服务器已启动，请设置天学网客户端代理为 127.0.0.1:${this.proxyPort}`
+      lanEnabled,
+      lanAddresses,
+      message: lanEnabled
+        ? `代理已开放到局域网${lanAddresses.length ? '，内网地址: ' + lanAddresses.map(a => `${a}:${this.proxyPort}`).join('、') : ''}`
+        : `代理服务器已启动，请设置天学网客户端代理为 127.0.0.1:${this.proxyPort}`
     });
 
-    return { running: true, host: '127.0.0.1', port: this.proxyPort };
+    return { running: true, host, port: this.proxyPort };
   }
 
   // 停止代理服务器

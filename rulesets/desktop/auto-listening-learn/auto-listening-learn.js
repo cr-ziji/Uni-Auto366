@@ -11,7 +11,7 @@
     'use strict';
 
     // bucket 端口用户可以改；代理层在注入脚本时把真实地址写进 window.__A366__。
-    const BUCKET_URL = (window.__A366__ && window.__A366__.bucket) || 'http://127.0.0.1:5290';
+    const BUCKET_URL = (window.__A366__ && window.__A366__.bucket) || ('http://127.0.0.1:' + ((window.__A366__ && window.__A366__.bucketPort) || 5290));
     // 听力答案由代理从试卷 zip 自动提取，走 /listening-answer 文件分支
     const ANSWER_PATH = '/listening-answer';
 

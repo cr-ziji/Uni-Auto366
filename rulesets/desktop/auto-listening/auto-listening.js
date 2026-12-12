@@ -13,7 +13,7 @@
     // bucket 端口用户可以改；代理层在注入脚本时把真实地址写进 window.__A366__。
     // 不能读 localStorage —— 注入脚本跑在 up366 页面的 origin 下，
     // 跟主程序窗口不是同一个存储区。
-    const BUCKET_URL = (window.__A366__ && window.__A366__.bucket) || 'http://127.0.0.1:5290';
+    const BUCKET_URL = (window.__A366__ && window.__A366__.bucket) || ('http://127.0.0.1:' + ((window.__A366__ && window.__A366__.bucketPort) || 5290));
     const ANSWER_PATH = '/listening-answer';
     // questionData.js 提出来的是「听后选择」，page1 是「听后选择-嵌套/整体」。
     // 只认后两个会把目录提取的选择题整卷丢掉。

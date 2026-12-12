@@ -478,7 +478,7 @@ class Auto366App {
       importAnswerFile: (file) => this.answersUI.importAnswerFile(file),
       
       // 规则管理
-      showRuleGroupModal: (ruleGroup) => this.rulesUI.showRuleGroupModal(ruleGroup),
+      showRuleGroupModal: (ruleGroup, platform) => this.rulesUI.showRuleGroupModal(ruleGroup, platform),
       hideRuleGroupModal: () => this.rulesUI.hideRuleGroupModal(),
       saveRuleGroup: () => this.rulesUI.saveRuleGroup(),
       showRuleModal: (rule, groupId) => this.rulesUI.showRuleModal(rule, groupId),
@@ -490,6 +490,8 @@ class Auto366App {
       deleteRule: (ruleId, rulesetId) => this.rulesUI.deleteRule(ruleId, rulesetId),
       resetRuleTriggers: (ruleId, rulesetId) => this.rulesUI.resetRuleTriggers(ruleId, rulesetId),
       toggleRule: (ruleId, enabled, rulesetId) => this.rulesUI.toggleRule(ruleId, enabled, rulesetId),
+      togglePlatformSection: (headerEl) => this.rulesUI.togglePlatformSection(headerEl),
+      toggleSimplePlatformSection: (headerEl) => this.rulesUI.toggleSimplePlatformSection(headerEl),
       browseZipFile: () => this.rulesUI.browseZipFile(),
       enterSimpleRuleset: (groupId) => this.rulesUI.enterSimpleRuleset(groupId),
       deleteSimpleRuleset: (groupId) => this.rulesUI.deleteSimpleRuleset(groupId),

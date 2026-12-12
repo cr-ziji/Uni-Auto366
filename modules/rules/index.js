@@ -11,6 +11,11 @@ function generateId(name) {
   return crypto.createHash('md5').update(name).digest('hex');
 }
 
+// 规则集 id 需带平台前缀，否则手机版/电脑版同名（内容不同）的规则集会生成相同 id。
+function rulesetId(name, platform) {
+  return generateId(platform ? `${platform}:${name}` : name);
+}
+
 class RulesManager {
   constructor() {
     this.rulesDir = path.join(os.homedir(), '.Auto366', 'rules');
@@ -61,24 +66,31 @@ class RulesManager {
       if (!ruleset.name) return false;
 
       const existingIndex = this.rulesets.findIndex(rs => rs.id === ruleset.id);
+      const existing = existingIndex !== -1 ? this.rulesets[existingIndex] : null;
+      // 平台：编辑时优先用显式传入的 platform，其次沿用已有规则集的 platform；新增时用传入值（可能为 null=通用）。
+      const platform = (ruleset.platform !== undefined && ruleset.platform !== null)
+        ? ruleset.platform
+        : (existing ? (existing.platform || null) : null);
 
-      if (existingIndex !== -1) {
-        const existing = this.rulesets[existingIndex];
-        const newName = ruleset.name;
-        const newId = generateId(newName);
+      const newName = ruleset.name;
 
-        const nameConflict = this.rulesets.find(rs =>
-          rs.id !== existing.id && rs.name === newName
-        );
-        if (nameConflict) {
-          moduleLog.error('规则集名称已存在:', newName);
-          return false;
-        }
+      // 同名规则集仅在「同平台」下才算冲突；手机版/电脑版可拥有同名但内容不同的规则集。
+      const nameConflict = this.rulesets.find(rs =>
+        rs.id !== (existing ? existing.id : undefined) &&
+        rs.name === newName &&
+        (rs.platform || null) === platform
+      );
+      if (nameConflict) {
+        moduleLog.error('规则集名称已存在:', newName);
+        return false;
+      }
 
+      if (existing) {
         const updated = {
           ...existing,
           ...ruleset,
-          id: newId,
+          id: rulesetId(newName, platform),
+          platform,
           updatedAt: new Date().toISOString()
         };
         delete updated.isGroup;
@@ -88,15 +100,10 @@ class RulesManager {
 
         this.rulesets[existingIndex] = updated;
       } else {
-        const nameConflict = this.rulesets.find(rs => rs.name === ruleset.name);
-        if (nameConflict) {
-          moduleLog.error('规则集名称已存在:', ruleset.name);
-          return false;
-        }
-
         const newRuleset = {
           ...ruleset,
-          id: generateId(ruleset.name),
+          id: rulesetId(newName, platform),
+          platform,
           createdAt: ruleset.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           rules: []

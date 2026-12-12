@@ -95,6 +95,8 @@ interface NativeModule {
     restBase64: string | null,
     useTls: boolean,
   ): Promise<void>;
+  /** 返回当前内网 IPv4 地址；找不到返回 null。 */
+  getLocalIp(): Promise<string | null>;
 }
 
 /** 原生模块在 Jest / 未编译原生层的环境里不存在，调用时给出明确错误。 */
@@ -111,6 +113,16 @@ function native(): NativeModule {
 /** `true` 表示当前运行环境包含原生传输模块。 */
 export function isNativeNetAvailable(): boolean {
   return !!(NativeModules as any)[MODULE_NAME];
+}
+
+/** 读取原生层枚举到的内网 IPv4 地址；不可用或找不到时返回 null。 */
+export function getLocalIp(): Promise<string | null> {
+  try {
+    const ip = native().getLocalIp();
+    return Promise.resolve(ip).then(value => value || null).catch(() => null);
+  } catch {
+    return Promise.resolve(null);
+  }
 }
 
 let nextSocketId = 0;

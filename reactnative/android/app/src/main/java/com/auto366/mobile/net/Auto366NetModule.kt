@@ -11,8 +11,10 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.IOException
 import java.net.IDN
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -59,6 +61,46 @@ class Auto366NetModule(
   private val sequence = AtomicLong(0)
 
   override fun getName(): String = "Auto366Net"
+
+  /**
+   * 返回当前内网 IPv4 地址（优先 192.168.x / 10.x / 172.16-31.x，其次任意非回环 IPv4）。
+   * 供「开放代理到局域网」时在日志里输出可访问地址；找不到时 resolve(null)。
+   */
+  @ReactMethod
+  fun getLocalIp(promise: Promise) {
+    io.execute {
+      try {
+        promise.resolve(findLocalIp())
+      } catch (error: Exception) {
+        promise.reject("EGETIP", error.message ?: "getLocalIp failed", error)
+      }
+    }
+  }
+
+  private fun findLocalIp(): String? {
+    try {
+      val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+      var fallback: String? = null
+      while (interfaces.hasMoreElements()) {
+        val intf = interfaces.nextElement()
+        if (intf.isLoopback || !intf.isUp) continue
+        val addresses = intf.inetAddresses
+        while (addresses.hasMoreElements()) {
+          val addr = addresses.nextElement()
+          if (addr !is Inet4Address || addr.isLoopbackAddress) continue
+          val ip = addr.hostAddress ?: continue
+          val parts = ip.split(".")
+          val isPrivate = ip.startsWith("192.168.") || ip.startsWith("10.") ||
+            (ip.startsWith("172.") && parts.size > 1 && (parts[1].toIntOrNull() ?: 0) in 16..31)
+          if (isPrivate) return ip
+          if (fallback == null) fallback = ip
+        }
+      }
+      return fallback
+    } catch (_: Exception) {
+      return null
+    }
+  }
 
   @ReactMethod
   fun addListener(eventName: String) {

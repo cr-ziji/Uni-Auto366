@@ -2,9 +2,15 @@ const moduleLog = require('../logging').create('规则');
 const fs = require('fs-extra');
 const path = require('path');
 const crypto = require('crypto');
+const { isMobile } = require('../app/platform');
 
 function generateId(name) {
   return crypto.createHash('md5').update(name).digest('hex');
+}
+
+// 规则集 id 需带上平台前缀，否则手机版/电脑版同名（内容不同）的规则集会生成相同 id。
+function rulesetIdFor(name, platform) {
+  return generateId(platform ? `${platform}:${name}` : name);
 }
 
 class RulesLoader {
@@ -19,6 +25,8 @@ class RulesLoader {
         moduleLog.error('原规则文件读取失败，跳过内置规则写入，避免覆盖用户数据');
         return;
       }
+      // 清理重构前遗留的 platform 为空的内置规则集（旧版未按平台区分，否则会与新分平台规则集重复）。
+      this._cleanupLegacyBuiltins(rulesManager);
       await this._ensureAnswerRuleset(rulesManager);
 
       if (!fs.existsSync(this.rulesetsDir)) {
@@ -26,13 +34,9 @@ class RulesLoader {
         return;
       }
 
-      const folders = fs.readdirSync(this.rulesetsDir).filter(item => {
-        const itemPath = path.join(this.rulesetsDir, item);
-        return fs.statSync(itemPath).isDirectory();
-      });
+      const folders = this._findRulesetFolders();
 
-      for (const folderName of folders) {
-        const folderPath = path.join(this.rulesetsDir, folderName);
+      for (const { folderName, folderPath, platform: folderPlatform } of folders) {
         const rulesetJsonPath = path.join(folderPath, 'ruleset.json');
         const rulesJsonPath = path.join(folderPath, `${folderName}.json`);
 
@@ -44,17 +48,19 @@ class RulesLoader {
         try {
           const rulesetInfo = JSON.parse(fs.readFileSync(rulesetJsonPath, 'utf-8'));
           const builtinVersion = rulesetInfo.version || 0;
+          // 平台归属：优先 ruleset.json 里的 platform 字段，其次目录（rulesets/mobile|desktop）。
+          const platform = rulesetInfo.platform || folderPlatform || null;
 
           const currentRulesets = rulesManager.getRules();
           const existingRuleset = currentRulesets.find(rs =>
-            rs.isBuiltin && rs.name === rulesetInfo.name
+            rs.isBuiltin && rs.name === rulesetInfo.name && (rs.platform || null) === platform
           );
 
           const localVersion = existingRuleset ? (existingRuleset.version || 0) : -1;
 
           if (existingRuleset && localVersion >= builtinVersion) {
             this.rebaseBuiltinPaths(existingRuleset, folderPath, rulesManager);
-            moduleLog.log(`内置规则集版本一致，跳过: ${rulesetInfo.name} (v${localVersion})`);
+            moduleLog.log(`内置规则集版本一致，跳过: ${rulesetInfo.name} (${platform || '通用'} v${localVersion})`);
             continue;
           }
 
@@ -87,7 +93,7 @@ class RulesLoader {
             ? rulesetInfo.compatible
             : autoCompatible;
 
-          const rulesetId = existingRuleset ? existingRuleset.id : generateId(rulesetInfo.name);
+          const rulesetId = existingRuleset ? existingRuleset.id : rulesetIdFor(rulesetInfo.name, platform);
 
           const rules = rulesData.map(rule => {
             const { groupId, isGroup, ...ruleData } = rule;
@@ -108,6 +114,7 @@ class RulesLoader {
             id: rulesetId,
             name: rulesetInfo.name,
             description: rulesetInfo.description,
+            platform,
             isBuiltin: true,
             enabled: preservedEnabled,
             compatible: finalCompatible,
@@ -149,6 +156,52 @@ class RulesLoader {
       moduleLog.log('内置规则集导入完成');
     } catch (error) {
       moduleLog.error('导入内置规则集失败:', error);
+    }
+  }
+
+  /**
+   * 枚举内置规则集目录。
+   *
+   * 规则集按平台分目录存放（`rulesets/mobile/`、`rulesets/desktop/`），这里
+   * 递归收集每个规则集子目录；同时兼容旧版直接放在 `rulesets/` 下的扁平结构。
+   * 返回的 `folderName` 仍等于 `<文件夹名>.json` 的名称。
+   */
+  _findRulesetFolders() {
+    const result = [];
+    if (!fs.existsSync(this.rulesetsDir)) return result;
+    const entries = fs.readdirSync(this.rulesetsDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const entryPath = path.join(this.rulesetsDir, entry.name);
+      if (entry.name === 'mobile' || entry.name === 'desktop') {
+        for (const sub of fs.readdirSync(entryPath, { withFileTypes: true })) {
+          if (!sub.isDirectory()) continue;
+          const subPath = path.join(entryPath, sub.name);
+          if (fs.existsSync(path.join(subPath, 'ruleset.json'))) {
+            result.push({ folderName: sub.name, folderPath: subPath, platform: entry.name });
+          }
+        }
+      } else if (fs.existsSync(path.join(entryPath, 'ruleset.json'))) {
+        result.push({ folderName: entry.name, folderPath: entryPath, platform: null });
+      }
+    }
+    return result;
+  }
+
+  /**
+   * 删除重构前遗留的 platform 为空的内置规则集。
+   *
+   * 这些规则集是目录重组之前导入的（当时 ruleset.json 无 platform、id 用纯 name
+   * 生成），与现在按平台区分的新规则集（含「内置-答案获取」）会重复，先清掉，
+   * 再由 loadBuiltinRulesets 按新目录重新导入。用户手动创建的规则集不受影响。
+   */
+  _cleanupLegacyBuiltins(rulesManager) {
+    const all = rulesManager.getRules();
+    const legacy = all.filter(rs => rs.isBuiltin && !rs.platform);
+    if (legacy.length === 0) return;
+    const remaining = all.filter(rs => !(rs.isBuiltin && !rs.platform));
+    if (rulesManager.saveRules(remaining)) {
+      moduleLog.log(`清理 ${legacy.length} 个旧版无平台信息的内置规则集`);
     }
   }
 
@@ -195,27 +248,55 @@ class RulesLoader {
   }
 
   async _ensureAnswerRuleset(rulesManager) {
-    const currentRulesets = rulesManager.getRules();
-    const existing = currentRulesets.find(rs =>
-      rs.isBuiltin && rs.name === '内置-答案获取'
-    );
+    // 答案获取功能手机版/电脑版各需要一个宿主规则集，名字相同但平台不同、id 不同。
+    // 两个规则集都 incompatible（compatible: false），不能同时开启，只启用本机平台对应的那个。
+    const nativePlatform = isMobile ? 'mobile' : 'desktop';
+    const platforms = ['mobile', 'desktop'];
+    let added = 0;
+    let fixed = 0;
+    let updated = rulesManager.getRules();
 
-    if (!existing) {
-      const answerRuleset = {
-        id: generateId('内置-答案获取'),
+    // 清理旧版 platform 为空的「内置-答案获取」残留，避免与新分平台规则集重复。
+    const legacyCount = updated.filter(rs => rs.isBuiltin && rs.name === '内置-答案获取' && !rs.platform).length;
+    if (legacyCount > 0) {
+      updated = updated.filter(rs => !(rs.isBuiltin && rs.name === '内置-答案获取' && !rs.platform));
+    }
+
+    for (const platform of platforms) {
+      const shouldEnable = platform === nativePlatform;
+      const existing = updated.find(rs =>
+        rs.isBuiltin && rs.name === '内置-答案获取' && rs.platform === platform
+      );
+
+      if (existing) {
+        // 已存在：修正「非本机平台却开启」的脏状态（两个不兼容规则集同时开）。
+        if (!shouldEnable && existing.enabled) {
+          existing.enabled = false;
+          existing.updatedAt = new Date().toISOString();
+          fixed += 1;
+        }
+        continue;
+      }
+
+      updated = [...updated, {
+        id: rulesetIdFor('内置-答案获取', platform),
         name: '内置-答案获取',
+        platform,
         description: '程序内置的空规则集，仅用于答案获取功能',
         isBuiltin: true,
-        enabled: true,
+        enabled: shouldEnable,
         compatible: false,
         version: 1,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         rules: []
-      };
+      }];
+      added += 1;
+    }
 
-      if (!rulesManager.saveRules([...currentRulesets, answerRuleset])) throw new Error('内置答案规则保存失败');
-      moduleLog.log('成功导入内置规则集: 内置-答案获取 (0 个规则)');
+    if (added > 0 || legacyCount > 0 || fixed > 0) {
+      if (!rulesManager.saveRules(updated)) throw new Error('内置答案规则保存失败');
+      moduleLog.log(`内置答案规则集就绪 (本机平台: ${nativePlatform === 'mobile' ? '手机版' : '电脑版'}，本次新增 ${added} 个、修正 ${fixed} 个)`);
     }
   }
 }

@@ -284,12 +284,30 @@ function verifyRulesetAssets(source, files) {
   const missing = [];
   let expected = 0;
 
-  const entries = fs.readdirSync(rulesetsRoot, {withFileTypes: true});
-  for (const entry of entries) {
+  // 规则集放在 `rulesets/mobile/` 与 `rulesets/desktop/` 下；为兼容旧结构，
+  // 也支持直接放在 `rulesets/` 下的规则集目录。
+  const rulesetFolders = [];
+  for (const entry of fs.readdirSync(rulesetsRoot, {withFileTypes: true})) {
     if (!entry.isDirectory()) {
       continue;
     }
-    const rulesPath = path.join(rulesetsRoot, entry.name, `${entry.name}.json`);
+    if (entry.name === 'mobile' || entry.name === 'desktop') {
+      const platformRoot = path.join(rulesetsRoot, entry.name);
+      for (const sub of fs.readdirSync(platformRoot, {withFileTypes: true})) {
+        if (sub.isDirectory()) {
+          rulesetFolders.push({platform: entry.name, name: sub.name});
+        }
+      }
+    } else {
+      rulesetFolders.push({platform: null, name: entry.name});
+    }
+  }
+
+  for (const folder of rulesetFolders) {
+    const folderRoot = folder.platform
+      ? path.join(rulesetsRoot, folder.platform, folder.name)
+      : path.join(rulesetsRoot, folder.name);
+    const rulesPath = path.join(folderRoot, `${folder.name}.json`);
     if (!fs.existsSync(rulesPath)) {
       continue;
     }
@@ -298,7 +316,7 @@ function verifyRulesetAssets(source, files) {
     try {
       rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
     } catch (error) {
-      missing.push({ruleset: entry.name, rule: '', reference: `${entry.name}.json`, reason: 'invalid JSON'});
+      missing.push({ruleset: folder.name, rule: '', reference: `${folder.name}.json`, reason: 'invalid JSON'});
       continue;
     }
 
@@ -308,11 +326,14 @@ function verifyRulesetAssets(source, files) {
       }
       for (const reference of ruleAssetReferences(rule)) {
         expected += 1;
+        const prefix = folder.platform
+          ? `rulesets/${folder.platform}/${folder.name}`
+          : `rulesets/${folder.name}`;
         const bundledName = path.posix.normalize(
-          `rulesets/${entry.name}/${reference.split('\\').join('/')}`,
+          `${prefix}/${reference.split('\\').join('/')}`,
         );
         if (!files.has(bundledName)) {
-          missing.push({ruleset: entry.name, rule: rule.name || '', reference});
+          missing.push({ruleset: folder.name, rule: rule.name || '', reference});
         }
       }
     }

@@ -297,17 +297,13 @@
                                 title="扩展规则集">
                                 <i class="bi bi-cloud-download"></i>
                             </button>
-                            <button id="addRuleGroupBtn" class="btn--primary">
-                                <i class="bi bi-plus"></i>
-                                <span>添加规则集</span>
-                            </button>
                         </div>
                     </div>
                     <div class="rules-content">
                         <div class="rules-list__empty">
                             <i class="bi bi-collection"></i>
                             <p>暂无规则集配置</p>
-                            <p class="text--muted">点击上方按钮添加新规则集</p>
+                            <p class="text--muted">点击对应端标题上的「添加」按钮新建规则集</p>
                         </div>
                     </div>
                 </div>
@@ -441,6 +437,17 @@
                                     <input type="checkbox" id="autoStartProxy" checked>
                                     <span>启动时自动开启代理</span>
                                 </label>
+                            </div>
+                            <div class="setting-item">
+                                <div class="setting-item__content">
+                                    <label>
+                                        <input type="checkbox" id="proxyLan">
+                                        <span>开放代理到局域网</span>
+                                    </label>
+                                    <div class="setting-item__description">
+                                        开启后代理监听 0.0.0.0，同一局域网内的其它设备（如手机）也能连上本机代理，启动时会在日志输出内网地址
+                                    </div>
+                                </div>
                             </div>
                             <div class="setting-item" data-desktop-only>
                                 <div class="setting-item__content">

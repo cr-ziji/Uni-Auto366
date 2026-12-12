@@ -10,7 +10,7 @@
 
 function a366BucketOrigin() {
     if (window.__A366__ && window.__A366__.bucket) return window.__A366__.bucket;
-    return 'http://127.0.0.1:5290';
+    return 'http://127.0.0.1:' + ((window.__A366__ && window.__A366__.bucketPort) || 5290);
 }
 
 // 跟读朗读播放模式: 'once'(单次) / 'loop'(循环)。默认单次播放。

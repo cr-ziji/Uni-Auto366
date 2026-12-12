@@ -381,6 +381,9 @@ export class BrowserWindow {
     windowStore.setBounds(this.windowId, {width, height});
   }
 
+  /** Mobile windows are full-screen / fixed, so a minimum size is a no-op. */
+  setMinimumSize(width: number, height: number): void {}
+
   getContentSize(): [number, number] {
     return this.getSize();
   }

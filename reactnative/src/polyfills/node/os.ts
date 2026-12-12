@@ -17,6 +17,7 @@ import {
   documentDirectory,
   temporaryDirectory,
 } from '../../runtime/paths';
+import {getLocalIp} from '../../runtime/native/net';
 
 /** `linux` / `darwin` / `win32` style platform identifier. */
 export function platform(): string {
@@ -89,9 +90,36 @@ export function freemem(): number {
   return 0;
 }
 
-/** Network interfaces - not available. */
+/** Network interfaces - cached copy, populated by `refreshNetworkInterfaces()`. */
+let _cachedInterfaces: Record<string, any[]> = {};
+let _refreshPromise: Promise<void> | null = null;
+
 export function networkInterfaces(): Record<string, any[]> {
-  return {};
+  return _cachedInterfaces;
+}
+
+/**
+ * 异步刷新网卡信息（供「开放代理到局域网」时读取内网地址）。
+ *
+ * 桌面版没有这个函数（真实 Node `os`），移动端 `os` polyfill 才提供；调用方
+ * 用 `typeof os.refreshNetworkInterfaces === 'function'` 判断。结果缓存进
+ * `networkInterfaces()`，找不到 IP 时保持为空。
+ */
+export function refreshNetworkInterfaces(): Promise<void> {
+  if (!_refreshPromise) {
+    _refreshPromise = getLocalIp()
+      .then(ip => {
+        if (ip) {
+          _cachedInterfaces = {
+            wlan0: [{address: ip, family: 'IPv4', internal: false, netmask: '', mac: ''}],
+          };
+        }
+      })
+      .catch(() => {
+        _cachedInterfaces = {};
+      });
+  }
+  return _refreshPromise;
 }
 
 /** Alias kept for API compatibility with newer Node releases. */
@@ -129,6 +157,7 @@ const os = {
   freemem,
   networkInterfaces,
   getNetworkInterfaces,
+  refreshNetworkInterfaces,
   uptime,
   EOL,
   appDataDirectory,

@@ -382,13 +382,20 @@ async loadInjectScripts(rule) {
     const scriptPaths = await this.resolveInjectScripts(rule);
     if (!scriptPaths || scriptPaths.length === 0) return [];
     // 注入的脚本跑在页面里，拿不到主进程的配置。bucket 端口是可以改的
-    // （见 setBucketPort），脚本里写死端口一旦用户改过就全链路失联，
-    // 所以在脚本头部塞一段运行时配置，让它自己读。
+    // （见 setBucketPort），地址在「开放代理到局域网」时也要从 127.0.0.1 切到
+    // 本机内网 IP——远程设备连过来后，脚本里的 127.0.0.1 指向它自己，读不到答案。
+    // 所以脚本头部塞一段运行时配置，让它自己读；脚本里写死端口/地址一旦用户改过就全链路失联。
+    const lan = require('../app/lan');
+    await lan.refreshLanAddresses();
+    const bucketHost = lan.bucketHost();
+    const bucketPort = this.getPort();
     const runtimePrelude =
       '/* Auto366 注入运行时配置（由代理层在注入时写入） */\n' +
       'window.__A366__ = ' + JSON.stringify({
-        bucket: 'http://127.0.0.1:' + this.getPort(),
-        bucketPort: this.getPort(),
+        bucket: 'http://' + bucketHost + ':' + bucketPort,
+        bucketPort,
+        bucketHost,
+        bucketHosts: lan.bucketHosts(),
       }) + ';\n';
     const scripts = [];
     for (const scriptPath of scriptPaths) {

@@ -11,6 +11,7 @@ class StateManager {
     this.simpleViewHistory = ['answers'];
     this.lastProgressPercent = 0;
     this.currentEditingRuleGroup = null;
+    this.currentRuleGroupPlatform = null;
     this.currentEditingRule = null;
     this.currentRuleGroupId = null;
     this.selectedLogItem = null;

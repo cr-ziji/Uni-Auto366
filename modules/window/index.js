@@ -5,6 +5,12 @@ const platformInfo = require('../app/platform');
 const path = require('path');
 const fs = require('fs-extra');
 
+// 各模式窗口的最小宽高：防止无边框窗口被拖到内容看不见。取默认尺寸的一半左右，内容仍可辨识。
+const WINDOW_MIN_SIZE = {
+  simple: { width: 440, height: 560 },
+  professional: { width: 700, height: 500 },
+};
+
 class WindowManager {
   constructor() {
     this.mainWindow = null;
@@ -23,10 +29,13 @@ class WindowManager {
     const mode = this.readUiMode();
     const winW = mode === 'simple' ? 875 : 1400;
     const winH = mode === 'simple' ? 1010 : 900;
+    const minSize = WINDOW_MIN_SIZE[mode] || WINDOW_MIN_SIZE.professional;
 
     this.mainWindow = new BrowserWindow({
       width: winW,
       height: winH,
+      minWidth: minSize.width,
+      minHeight: minSize.height,
       show: false,
       icon: path.join(__dirname, '../../icon.png'),
       frame: false,
@@ -82,6 +91,8 @@ class WindowManager {
         return { ok: false };
       }
       if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        const minSize = WINDOW_MIN_SIZE[mode] || WINDOW_MIN_SIZE.professional;
+        this.mainWindow.setMinimumSize(minSize.width, minSize.height);
         if (mode === 'simple') {
           this.mainWindow.setSize(875, 1010);
         } else {

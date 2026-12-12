@@ -60,6 +60,9 @@ RCT_EXTERN_METHOD(setTimeout:(NSString *)socketId
 RCT_EXTERN_METHOD(setNoDelay:(NSString *)socketId
                   value:(BOOL)value)
 
+RCT_EXTERN_METHOD(getLocalIp:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(tunnel:(NSString *)socketId
                   host:(NSString *)host
                   port:(nonnull NSNumber *)port

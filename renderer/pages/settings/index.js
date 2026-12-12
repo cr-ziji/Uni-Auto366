@@ -34,6 +34,7 @@ class SettingsUI {
     this.initUpdateSettings();
     this.initLoggingSettings();
     this.initRulesSettings();
+    this.initLanSettings();
     this.initAnalyticsSettings();
     this.initThemeSettings();
     this.initTunSettings();
@@ -61,6 +62,18 @@ class SettingsUI {
       }
     } catch (error) {
       moduleLog.error('初始化规则设置失败:', error);
+    }
+  }
+
+  // 初始化局域网代理设置
+  initLanSettings() {
+    const proxyLan = document.getElementById('proxyLan');
+    if (proxyLan) {
+      proxyLan.checked = settingsStorage.getItem('proxy-lan') === 'true';
+      proxyLan.addEventListener('change', () => {
+        settingsStorage.setItem('proxy-lan', String(proxyLan.checked));
+        this.logManager.addInfoLog(`开放代理到局域网已${proxyLan.checked ? '启用' : '禁用'}（重启代理后生效）`, "设置");
+      });
     }
   }
 

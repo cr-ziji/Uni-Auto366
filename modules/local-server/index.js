@@ -70,15 +70,17 @@ class LocalServer {
     this.server = server;
     server.requestTimeout = 30000;
     server.on('error', error => moduleLog.error('本地服务监听失败:', error));
+    // 局域网开启时监听 0.0.0.0，让远程设备也能读答案/配置；否则只监听回环。
+    const host = require('../app/lan').listenHost();
     try {
       await new Promise((resolve, reject) => {
         server.once('error', reject);
-        server.listen(port, '127.0.0.1', () => {
+        server.listen(port, host, () => {
           server.removeListener('error', reject);
           resolve();
         });
       });
-      moduleLog.log('本地服务器已启动: http://127.0.0.1:' + server.address().port + '/');
+      moduleLog.log(`本地服务器已启动: http://${host}:${server.address().port}/`);
     } catch (error) {
       this.stop();
       throw error;

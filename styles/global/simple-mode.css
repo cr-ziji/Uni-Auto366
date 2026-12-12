@@ -181,6 +181,119 @@ html[data-ui="simple"] .btn--port-change {
     border-color: var(--color-primary);
 }
 
+/* 简易模式主页分组容器：纵向堆叠各端大框 */
+.simple-home__groups {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: var(--space-lg);
+    width: 100%;
+    text-align: left;
+}
+
+/* 简易模式「端大框」：手机版 / 电脑版，端名作为框标题统一显示，支持折叠 */
+.simple-platform-group {
+    width: 100%;
+    text-align: left;
+    background: var(--color-bg-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: var(--space-lg);
+}
+
+.simple-platform-group:last-child {
+    margin-bottom: 0;
+}
+
+.simple-platform-group__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    padding: var(--space-md) var(--space-xl);
+    border: none;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-muted);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--ease-fast);
+}
+
+.simple-platform-group__header:hover {
+    background: var(--color-bg-panel);
+}
+
+.simple-platform-group.is-collapsed .simple-platform-group__header {
+    border-bottom: none;
+}
+
+.simple-platform-group__header > i:first-child {
+    color: var(--color-primary);
+    font-size: var(--text-lg);
+}
+
+.simple-platform-group[data-platform="desktop"] .simple-platform-group__header > i:first-child {
+    color: var(--color-blue-accent);
+}
+
+.simple-platform-group__title {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+}
+
+.simple-platform-group__count {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-normal);
+}
+
+.simple-platform-group__chevron {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    transition: transform var(--ease-fast);
+}
+
+.simple-platform-group__body {
+    padding: var(--space-md);
+    animation: platformSectionIn var(--ease-normal);
+}
+
+.simple-platform-group__body.is-collapsed {
+    display: none;
+}
+
+.simple-platform-group__body .simple-home__grid {
+    margin-top: 0;
+}
+
+.simple-platform-group__body .rule-group {
+    margin-bottom: var(--space-md);
+}
+
+.simple-platform-group__body .rule-group:last-child {
+    margin-bottom: 0;
+}
+
+.simple-platform-group__empty {
+    padding: var(--space-xl);
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-base);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+}
+
+.simple-platform-group__empty i {
+    font-size: var(--text-xl);
+    opacity: 0.7;
+}
+
 .simple-home__empty {
     margin-top: var(--space-xl);
     color: var(--color-text-muted);
@@ -414,10 +527,6 @@ html[data-ui="simple"] .traffic-monitor__details {
     border-left: none;
     border-top: 1px solid var(--color-border);
     height: 45%;
-}
-
-html[data-ui="simple"] #addRuleGroupBtn {
-    display: none !important;
 }
 
 html[data-ui="simple"] #simple-open-extensions-from-rules {

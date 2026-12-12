@@ -11,7 +11,7 @@ const entry = fs.readFileSync(path.join(root, 'preload/index.js'), 'utf8')
   .replace("require('./bridge')", '__bridge');
 fs.writeFileSync(path.join(out, 'preload.js'), `const __bridge = (() => { const module = { exports: {} };\n${bridge}\nreturn module.exports; })();\n${entry}`);
 // Rulesets are intentionally neither rewritten nor copied by this refactor.
-for (const file of ['rulesets/auto-boat/auto-boat.zip', 'resources/init.mp3']) {
+for (const file of ['rulesets/mobile/auto-boat/auto-boat.zip', 'resources/init.mp3']) {
   if (!fs.existsSync(path.join(root, file))) moduleLog.warn(`[准备] 缺少可选功能所需资源: ${file}`);
 }
 moduleLog.log('Preload 已准备；规则集保持原样。');

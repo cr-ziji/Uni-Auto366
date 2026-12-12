@@ -1,7 +1,7 @@
 import { createLogger } from '../../services/logger.js';
 const moduleLog = createLogger('规则');
 export default {
-showRuleGroupModal(ruleGroup = null) {
+showRuleGroupModal(ruleGroup = null, platform = null) {
     const modal = document.getElementById('ruleGroupModal');
     const title = document.getElementById('ruleGroupModalTitle');
     const form = document.getElementById('ruleGroupForm');
@@ -10,11 +10,13 @@ showRuleGroupModal(ruleGroup = null) {
       // 编辑模式
       title.textContent = '编辑规则集';
       this.state.currentEditingRuleGroup = ruleGroup;
+      this.state.currentRuleGroupPlatform = ruleGroup.platform || null;
       this.populateRuleGroupForm(ruleGroup);
     } else {
-      // 添加模式
+      // 添加模式（platform 表示在哪个端的大框上点击的「添加」）
       title.textContent = '添加规则集';
       this.state.currentEditingRuleGroup = null;
+      this.state.currentRuleGroupPlatform = platform || null;
       form.reset();
     }
 
@@ -25,6 +27,7 @@ hideRuleGroupModal() {
     const modal = document.getElementById('ruleGroupModal');
     modal.style.display = 'none';
     this.state.currentEditingRuleGroup = null;
+    this.state.currentRuleGroupPlatform = null;
   },
 
 populateRuleGroupForm(ruleGroup) {
@@ -36,8 +39,9 @@ populateRuleGroupForm(ruleGroup) {
   },
 
 async saveRuleGroup() {
+    const editing = this.state.currentEditingRuleGroup;
     const ruleGroup = {
-      id: this.state.currentEditingRuleGroup?.id || null,
+      id: editing?.id || null,
       name: document.getElementById('ruleGroupName').value.trim(),
       description: document.getElementById('ruleGroupDescription').value.trim(),
       author: document.getElementById('ruleGroupAuthor').value.trim(),
@@ -45,6 +49,11 @@ async saveRuleGroup() {
       compatible: document.getElementById('ruleGroupCompatible').checked,
       isGroup: true
     };
+
+    // 平台：编辑时保留原平台，新增时带上在哪个端点击「添加」传入的平台（后端会据此生成带前缀 id）。
+    ruleGroup.platform = editing
+      ? (editing.platform || null)
+      : (this.state.currentRuleGroupPlatform || null);
 
     // 验证必填字段
     if (!ruleGroup.name) {

@@ -73,9 +73,17 @@ class ContentChange {
         }));
       }
 
-      // 运行时配置注入：把占位符替换为当前 bucket 端口，让页面内联桥用的转发地址与用户设置一致
+      // 运行时配置注入：把 bucket 地址/端口占位符替换为当前值，让页面内联桥
+      // （internal-page.html 等）用的转发地址与用户设置、局域网开关保持一致。
       if (text.indexOf('__A366_BUCKET_PORT__') !== -1) {
-        text = text.split('__A366_BUCKET_PORT__').join(String(this.getPort() || 5290));
+        const lan = require('../app/lan');
+        const bucketHost = lan.bucketHost();
+        const bucketPort = String(this.getPort() || 5290);
+        // 先整体替换「写死 127.0.0.1 + 端口占位符」：局域网下 host 也要换成内网 IP，
+        // 否则远程设备拿到回环地址读不到答案。
+        text = text.split('127.0.0.1:__A366_BUCKET_PORT__').join(`${bucketHost}:${bucketPort}`);
+        // 再兜底替换残留的端口占位符。
+        text = text.split('__A366_BUCKET_PORT__').join(bucketPort);
         changed = true;
       }
 
