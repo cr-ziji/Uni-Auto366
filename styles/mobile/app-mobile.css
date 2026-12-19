@@ -302,6 +302,11 @@ html[data-e2rn-mobile="1"] #requestDetails {
     left: 0;
     right: 0;
     bottom: var(--e2rn-bottom-nav-height);
+    /* 覆盖桌面端 `.traffic-monitor__details { height: 100% }`：
+       固定定位同时给出 top/bottom 和 height 时 bottom 会被忽略，面板会向下
+       多伸出底部导航的高度，滚动到底后操作按钮正好被导航栏盖住一半。 */
+    height: auto;
+    flex-direction: column;
     z-index: 950;
     margin: 0;
     padding: 0;
