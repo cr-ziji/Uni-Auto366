@@ -2,10 +2,11 @@
  * `electron-updater` shim backed by the native in-app updater.
  *
  * The desktop build updates itself by downloading a GitHub release through
- * `electron-updater`. The mobile repository only publishes an APK / IPA
- * (there is no `latest.yml`), so this shim keeps the exact `autoUpdater` API
- * surface that `modules/app/update.js` expects, but drives the native
- * `Auto366Updater` module instead of the npm package:
+ * `electron-updater`. Mobile and desktop share the same `uni-auto366` release
+ * repository, but the mobile asset set is an APK / IPA rather than the desktop
+ * `latest.yml`, so this shim keeps the exact `autoUpdater` API surface that
+ * `modules/app/update.js` expects, but drives the native `Auto366Updater`
+ * module instead of the npm package:
  *
  *  - `checkForUpdates()` -> native GitHub check, emits `update-available` /
  *    `update-not-available`;

@@ -87,17 +87,15 @@ async showUpdatePanel(updateInfo) {
     // 记录下载地址（iOS 侧载「去下载」用）。
     lastAssetUrl = updateInfo.assetUrl || '';
 
-    // 当前版本：移动端直接用 checkForUpdates 返回的真实版本（versionName / CFBundleShortVersionString），
-    // 桌面端走 getAppVersion（electron 应用版本）。
-    let currentVersion = updateInfo.currentVersion || '未知';
-    if (!isMobile() || !currentVersion) {
-      try {
-        if (window.electronAPI && window.electronAPI.getAppVersion) {
-          currentVersion = await window.electronAPI.getAppVersion();
-        }
-      } catch (error) {
-        moduleLog.error('获取应用版本失败:', error);
+    // 当前版本统一走 getAppVersion（桌面端读 package.json，移动端读 APP_VERSION），
+    // 手机与电脑版本号由人工保持同步。
+    let currentVersion = '未知';
+    try {
+      if (window.electronAPI && window.electronAPI.getAppVersion) {
+        currentVersion = await window.electronAPI.getAppVersion();
       }
+    } catch (error) {
+      moduleLog.error('获取应用版本失败:', error);
     }
 
     // 更新说明：electron-updater 与移动端 shim 的 releaseNotes 现在都是 GitHub

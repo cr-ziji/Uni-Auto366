@@ -1,6 +1,6 @@
 {
   "name": "auto366",
-  "version": "0.1.1",
+  "version": "0.10.0",
   "private": true,
   "scripts": {
     "assets": "node scripts/build-web-assets.js",

@@ -51,7 +51,7 @@ B站介绍视频：[www.bilibili.com/video/BV195xLzEESR/](https://www.bilibili.c
 
 ### 方法一：直接下载（推荐）
 
-1. 从 [Releases](https://github.com/cyrilguocode/Auto366/releases) 页面下载最新版本安装包
+1. 从 [Releases](https://github.com/cr-ziji/Uni-Auto366/releases) 页面下载最新版本安装包
 2. 点击安装
 3. 安装后双击运行 `Auto366.exe`
 4. 安装完成后打开工具会有更详细的教程
@@ -60,8 +60,8 @@ B站介绍视频：[www.bilibili.com/video/BV195xLzEESR/](https://www.bilibili.c
 
 ```bash
 # 克隆项目
-git clone https://github.com/cyrilguocode/Auto366.git
-cd Auto366
+git clone https://github.com/cr-ziji/Uni-Auto366.git
+cd Uni-Auto366
 
 # 安装依赖
 npm install

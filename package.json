@@ -7,7 +7,7 @@
   "license": "GNUV3",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cyrilguocode/Auto366.git"
+    "url": "https://github.com/cr-ziji/Uni-Auto366.git"
   },
   "scripts": {
     "start": "electron .",
@@ -16,7 +16,8 @@
     "prebuild": "node scripts/prepare.js",
     "test": "node scripts/prepare.js && node --test tests/*.test.cjs",
     "test:startup": "node scripts/prepare.js && node tests/startup.cjs",
-    "test:upgrade": "node scripts/prepare.js && node tests/startup.cjs --upgrade"
+    "test:upgrade": "node scripts/prepare.js && node tests/startup.cjs --upgrade",
+    "version:sync": "node scripts/version-sync.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -98,8 +99,8 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "cyrilguocode",
-      "repo": "Auto366"
+      "owner": "cr-ziji",
+      "repo": "uni-auto366"
     }
   },
   "allowScripts": {

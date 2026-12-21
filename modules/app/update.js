@@ -2,7 +2,6 @@ const moduleLog = require('../logging/index').create('更新');
 const { app } = require('electron');
 const ipcMain = require('../register').forModule('update');
 const { autoUpdater } = require('electron-updater');
-const { isMobile } = require('./platform');
 
 class UpdateManager {
   constructor(mainWindow) {
@@ -14,9 +13,12 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
-    autoUpdater.setFeedURL(isMobile
-      ? { provider: 'github', owner: 'cr-ziji', repo: 'uni-auto366' }
-      : { provider: 'github', owner: 'cyrilguocode', repo: 'Auto366' });
+    // 桌面端与移动端统一从 uni-auto366 仓库检查/下载更新。
+    autoUpdater.setFeedURL({
+      provider: 'github',
+      owner: 'cr-ziji',
+      repo: 'uni-auto366'
+    });
 
     autoUpdater.autoDownload = false;
 

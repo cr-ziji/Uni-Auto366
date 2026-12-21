@@ -6,6 +6,9 @@ import Foundation
  * 与 Android `Auto366UpdaterModule` 保持同一套 JS 协议，但 iOS 无法侧载安装
  * APK / IPA，因此只实现「检查更新」：返回最新版本号、更新说明（GitHub 渲染好的
  * HTML）与 .ipa/.app 资产下载地址，供用户手动下载侧载；不提供下载与安装。
+ *
+ * 与 Android 一致：最新 release 里必须存在对应平台的安装包（这里是 .ipa/.app）
+ * 并且版本号更新，才算「有新版本」；只放了 .apk 的 release 不会被 iOS 当作更新。
  */
 @objc(Auto366Updater)
 final class Auto366Updater: NSObject {
@@ -73,6 +76,8 @@ final class Auto366Updater: NSObject {
 
       let current = self?.currentVersion() ?? ""
       let latest = tag.isEmpty ? current : tag
+      // 与 Android 同一判定：必须挑到对应平台的安装包（.ipa/.app）且版本号更新，
+      // 才算有更新；只带 .apk 的 release 不提示 iOS 更新。
       let hasUpdate = !assetUrl.isEmpty && Self.isNewer(latest, than: current)
 
       resolve([

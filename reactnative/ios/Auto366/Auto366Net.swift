@@ -323,9 +323,12 @@ final class Auto366Net: RCTEventEmitter {
     // 创建时已经开了 `noDelay`（见 `tcpOptions()`），这里只保持接口兼容。
   }
 
-  @objc(getLocalIp:resolver:rejecter:)
+  // 注意选择子：桥接（Auto366NetBridge.m）是 `getLocalIp:rejecter:`（两个参数，
+  // JS 侧 `getLocalIp()` 不带参数），所以 Swift 端只能有 resolve / reject 两个形参，
+  // 不能写成 `@objc(getLocalIp:resolver:rejecter:)`（三段选择子对两个形参，编译报错）。
+  @objc(getLocalIp:rejecter:)
   func getLocalIp(
-    resolver resolve: @escaping RCTPromiseResolveBlock,
+    _ resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
     ioQueue.async {

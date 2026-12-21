@@ -82,8 +82,8 @@ android {
         applicationId "com.auto366.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 101
-        versionName "0.1.1"
+        versionCode 1000
+        versionName "0.10.0"
     }
     signingConfigs {
         debug {
